@@ -67,6 +67,39 @@ export interface UserProfile {
   credits: number;
 }
 
+export interface UserProfileFull {
+  id: string;
+  email: string;
+  name?: string;
+  display_name?: string;
+  avatar_url?: string;
+  phone?: string;
+  university?: string;
+  faculty?: string;
+  student_id?: string;
+  bio?: string;
+  credits?: number;
+  credit_balance?: number;
+  created_at?: string;
+}
+
+export interface UserProfileUpdate {
+  display_name?: string;
+  phone?: string;
+  university?: string;
+  faculty?: string;
+  student_id?: string;
+  bio?: string;
+}
+
+export interface PaginatedAIUseLogs {
+  items: AIUseLogItem[];
+  total: number;
+  page: number;
+  per_page: number;
+  total_pages: number;
+}
+
 export interface ProjectData {
   id: string;
   user_id: string;
@@ -320,6 +353,8 @@ export interface AIUseLogItem {
   credits_charged: number;
   duration_ms?: number;
   project_id?: string;
+  input_summary?: string | Record<string, unknown> | null;
+  output_summary?: string | Record<string, unknown> | null;
   created_at?: string;
 }
 
@@ -339,7 +374,30 @@ export const creditApi = {
     if (projectId) query.append("project_id", projectId);
     return apiFetch<AIUseLogItem[]>(`/api/v1/credits/logs?${query.toString()}`);
   },
+  getPaginatedLogs: (page = 1, perPage = 20, agentName?: string, projectId?: string) => {
+    const query = new URLSearchParams({
+      page: String(page),
+      per_page: String(perPage),
+    });
+    if (agentName) query.append("agent_name", agentName);
+    if (projectId) query.append("project_id", projectId);
+    return apiFetch<PaginatedAIUseLogs>(`/api/v1/credits/logs?${query.toString()}`);
+  },
   getTransactions: (limit = 20) => apiFetch<CreditTransactionItem[]>(`/api/v1/credits/transactions?limit=${limit}`),
+};
+
+export const userApi = {
+  getProfile: () => apiFetch<UserProfileFull>("/api/v1/auth/me/full"),
+  updateProfile: (data: UserProfileUpdate) =>
+    apiFetch<UserProfileFull>("/api/v1/auth/me", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    }),
+  deleteAccount: () =>
+    apiFetch<{ message: string }>("/api/v1/auth/me", {
+      method: "DELETE",
+    }),
 };
 
 export interface AskAIRequestPayload {

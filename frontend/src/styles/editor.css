@@ -143,7 +143,17 @@
   user-select: all;
 }
 
-/* Định dạng Mục Lục Học Thuật (Academic Table of Contents) */
+/* Định dạng Mục Lục Học Thuật dạng văn bản cấu trúc (Academic Table of Contents) */
+.tiptap-editor .academic-toc-section {
+  margin: 1.25rem 0;
+  padding: 0.5rem 0;
+}
+
+.tiptap-editor .academic-toc-section p {
+  margin-bottom: 0.35rem !important;
+  font-family: 'Times New Roman', Times, serif;
+}
+
 .tiptap-editor table.academic-toc-table {
   border: none !important;
   border-collapse: collapse !important;
@@ -238,6 +248,83 @@
     orphans: 2;
     widows: 2;
   }
+
+  .a4-canvas-container {
+    background: transparent !important;
+    padding: 0 !important;
+  }
+
+  .a4-page-backgrounds {
+    display: none !important;
+  }
+
+  .a4-content-layer {
+    padding: 0 !important;
+    width: 100% !important;
+  }
+
+  .a4-content-layer [data-paginated-break="true"] {
+    margin-top: 0 !important;
+    page-break-before: always !important;
+    break-before: page !important;
+  }
+}
+
+/* ── Google Docs-style Paginated A4 View ────────────────────────────── */
+.a4-canvas-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background-color: #f1f3f4;
+  padding: 32px 16px 64px 16px;
+  min-height: 100%;
+  width: 100%;
+}
+
+.a4-page-wrapper {
+  position: relative;
+  width: 210mm;
+  max-width: 210mm;
+  margin: 0 auto;
+}
+
+.a4-page-backgrounds {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.a4-page-card {
+  width: 210mm;
+  height: 297mm;
+  background-color: #ffffff;
+  border-radius: 2px;
+  border: 1px solid #dadce0;
+  box-shadow: 0 1px 3px 0 rgba(60, 64, 67, 0.15), 0 4px 8px 3px rgba(60, 64, 67, 0.08);
+  position: relative;
+  margin-bottom: 28px;
+  box-sizing: border-box;
+  transition: box-shadow 0.2s ease;
+}
+
+.a4-page-card:hover {
+  box-shadow: 0 2px 6px 0 rgba(60, 64, 67, 0.2), 0 6px 12px 4px rgba(60, 64, 67, 0.1);
+}
+
+.a4-content-layer {
+  position: relative;
+  z-index: 2;
+  width: 210mm;
+  box-sizing: border-box;
+}
+
+/* Custom styling for paginated break elements */
+[data-paginated-break="true"] {
+  transition: margin-top 0.15s ease-out;
 }
 
 /* ── Inline Diff / Track Changes ───────────────────────────────────── */

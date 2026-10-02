@@ -10,6 +10,7 @@ try:
     from backend.services.auth_service import GoogleAuthService
     from backend.api.dependencies import get_current_user
     from backend.config import settings
+    from backend.schemas.user_schemas import UserProfileUpdate, UserProfileFull
 except ImportError:
     from database import get_db
     from security import create_access_token
@@ -17,6 +18,7 @@ except ImportError:
     from services.auth_service import GoogleAuthService
     from api.dependencies import get_current_user
     from config import settings
+    from schemas.user_schemas import UserProfileUpdate, UserProfileFull
 
 import uuid, secrets
 
@@ -153,6 +155,81 @@ async def get_me(current_user: User = Depends(get_current_user)):
         "id": current_user.id,
         "email": current_user.email,
         "name": current_user.display_name,
+        "display_name": current_user.display_name,
         "avatar_url": current_user.avatar_url,
-        "credits": current_user.credit_balance
+        "phone": current_user.phone,
+        "university": current_user.university,
+        "faculty": current_user.faculty,
+        "student_id": current_user.student_id,
+        "bio": current_user.bio,
+        "credits": current_user.credit_balance,
+        "credit_balance": current_user.credit_balance,
+        "created_at": current_user.created_at.isoformat() if current_user.created_at else None,
     }
+
+@router.get("/me/full", response_model=UserProfileFull)
+async def get_me_full(current_user: User = Depends(get_current_user)):
+    return UserProfileFull(
+        id=current_user.id,
+        email=current_user.email,
+        name=current_user.display_name,
+        display_name=current_user.display_name,
+        avatar_url=current_user.avatar_url,
+        phone=current_user.phone,
+        university=current_user.university,
+        faculty=current_user.faculty,
+        student_id=current_user.student_id,
+        bio=current_user.bio,
+        credit_balance=current_user.credit_balance or 0,
+        created_at=current_user.created_at.isoformat() if current_user.created_at else None,
+    )
+
+@router.put("/me")
+async def update_profile(
+    data: UserProfileUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    if data.display_name is not None:
+        current_user.display_name = data.display_name
+    if data.phone is not None:
+        current_user.phone = data.phone
+    if data.university is not None:
+        current_user.university = data.university
+    if data.faculty is not None:
+        current_user.faculty = data.faculty
+    if data.student_id is not None:
+        current_user.student_id = data.student_id
+    if data.bio is not None:
+        current_user.bio = data.bio
+
+    await db.commit()
+    await db.refresh(current_user)
+
+    return {
+        "id": current_user.id,
+        "email": current_user.email,
+        "name": current_user.display_name,
+        "display_name": current_user.display_name,
+        "avatar_url": current_user.avatar_url,
+        "phone": current_user.phone,
+        "university": current_user.university,
+        "faculty": current_user.faculty,
+        "student_id": current_user.student_id,
+        "bio": current_user.bio,
+        "credits": current_user.credit_balance,
+        "credit_balance": current_user.credit_balance,
+        "created_at": current_user.created_at.isoformat() if current_user.created_at else None,
+        "message": "Cập nhật thông tin thành công"
+    }
+
+@router.delete("/me")
+async def delete_account(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    await db.delete(current_user)
+    await db.commit()
+    response = JSONResponse(content={"message": "Tài khoản đã được xóa"})
+    response.delete_cookie(key="access_token", path="/")
+    return response

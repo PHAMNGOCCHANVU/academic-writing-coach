@@ -35,6 +35,7 @@ type EditorToolbarProps = {
   onInsertToc?: () => void;
   isA4Mode?: boolean;
   onToggleA4Mode?: () => void;
+  pageInfo?: { current: number; total: number };
 };
 
 const FONT_FAMILIES = [
@@ -58,6 +59,7 @@ export function EditorToolbar({
   onInsertToc,
   isA4Mode,
   onToggleA4Mode,
+  pageInfo,
 }: EditorToolbarProps) {
   const [isTableMenuOpen, setIsTableMenuOpen] = useState(false);
 
@@ -485,6 +487,13 @@ export function EditorToolbar({
             </>
           )}
         </Button>
+      )}
+
+      {/* Hiển thị số trang Google Docs style khi ở A4 Mode */}
+      {isA4Mode && pageInfo && (
+        <span className="text-[11px] text-purple-700 font-medium px-2 py-0.5 bg-purple-50 rounded border border-purple-200 select-none shadow-2xs">
+          Trang {pageInfo.current} / {pageInfo.total}
+        </span>
       )}
 
       {/* 10. Nhóm Undo / Redo */}

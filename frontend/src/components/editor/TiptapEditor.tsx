@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import "@/styles/editor.css";
 import { EditorToolbar } from "./EditorToolbar";
 import { AIBubbleMenu } from "./AIBubbleMenu";
+import { PaginatedView } from "./PaginatedView";
 
 // Marks cho Inline Diff / Track Changes
 export const DiffIns = Mark.create({
@@ -147,6 +148,7 @@ type TiptapEditorProps = {
   onCitationSuggestionApplied?: () => void;
   isA4Mode?: boolean;
   onToggleA4Mode?: () => void;
+  documentTitle?: string;
 };
 
 export function TiptapEditor({
@@ -165,9 +167,11 @@ export function TiptapEditor({
   onCitationSuggestionApplied,
   isA4Mode,
   onToggleA4Mode,
+  documentTitle,
 }: TiptapEditorProps) {
   const highlightedKey = useRef("");
   const [internalA4Mode, setInternalA4Mode] = useState(true);
+  const [pageInfo, setPageInfo] = useState({ current: 1, total: 1 });
   const currentA4Mode = isA4Mode !== undefined ? isA4Mode : internalA4Mode;
   const toggleA4Mode = onToggleA4Mode || (() => setInternalA4Mode(!internalA4Mode));
 
@@ -299,7 +303,7 @@ export function TiptapEditor({
   }, [editor, citationSuggestion, onCitationSuggestionApplied]);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+    <div className="flex flex-col flex-1 min-h-0 h-full w-full bg-slate-100/70 overflow-hidden">
       {editor ? (
         <BubbleMenu
           editor={editor}
@@ -387,37 +391,26 @@ export function TiptapEditor({
         </BubbleMenu>
       ) : null}
 
-      <EditorToolbar
-        editor={editor}
-        onInsertToc={onInsertToc}
-        isA4Mode={currentA4Mode}
-        onToggleA4Mode={toggleA4Mode}
-      />
-      <div
-        className={cn(
-          "w-full transition-colors duration-200",
-          currentA4Mode
-            ? "bg-slate-100/80 py-8 px-4 flex flex-col items-center min-h-[750px]"
-            : "bg-white p-4 sm:p-6"
-        )}
-      >
-        {currentA4Mode && (
-          <div className="mb-3 text-[11px] font-medium text-gray-500 flex items-center gap-2 select-none">
-            <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Khổ giấy A4 (210 × 297 mm) — Canh lề chuẩn NĐ 30/2020/NĐ-CP (Trái 30mm, Phải 20mm, Trên/Dưới 25mm)</span>
-          </div>
-        )}
-        <div
-          className={cn(
-            "w-full transition-all duration-200",
-            currentA4Mode
-              ? "max-w-[210mm] min-h-[297mm] bg-white shadow-xl border border-gray-300/80 rounded-[2px] p-[25mm_20mm_25mm_30mm]"
-              : "w-full"
-          )}
-        >
-          <EditorContent editor={editor} className="prose prose-neutral max-w-none" />
-        </div>
+      {/* Row 2: Sticky Google Docs-style Formatting Toolbar */}
+      <div className="sticky top-0 z-20 w-full border-b border-gray-200 bg-white shadow-2xs shrink-0">
+        <EditorToolbar
+          editor={editor}
+          onInsertToc={onInsertToc}
+          isA4Mode={currentA4Mode}
+          onToggleA4Mode={toggleA4Mode}
+          pageInfo={pageInfo}
+        />
       </div>
+
+      {/* Scrollable Canvas for A4 Page (Google Docs-Style Paginated View) */}
+      <PaginatedView
+        isA4Mode={currentA4Mode}
+        documentTitle={documentTitle}
+        editor={editor}
+        onPageCountChange={(current, total) => setPageInfo({ current, total })}
+      >
+        <EditorContent editor={editor} className="prose prose-neutral max-w-none" />
+      </PaginatedView>
     </div>
   );
 }

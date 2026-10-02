@@ -104,41 +104,41 @@ function addChildNode(nodes: OutlineNode[], parentId: string): OutlineNode[] {
 }
 
 /**
- * Sinh chuỗi HTML Mục Lục chuẩn học thuật sử dụng bảng hai cột và đường kẻ chấm (dot leaders)
- * tương thích hoàn hảo với schema ProseMirror/Tiptap
+ * Sinh chuỗi HTML Mục Lục chuẩn học thuật dạng văn bản có cấu trúc và định dạng (paragraphs & headings),
+ * không sử dụng thẻ <table> để tránh ProseMirror biến thành bảng tính tương tác.
  */
 export function generateTableOfContentsHtml(nodes: OutlineNode[]): string {
   if (!nodes || nodes.length === 0) return "";
 
   let estimatedPage = 1;
-  let rowsHtml = "";
+  let itemsHtml = "";
 
   function traverse(list: OutlineNode[], prefix = "") {
     list.forEach((node, index) => {
       const currentNumber = prefix ? `${prefix}.${index + 1}` : `${index + 1}`;
       const isTopLevel = !prefix;
-      const indentPx = prefix ? prefix.split(".").length * 16 : 0;
+      const depth = prefix ? prefix.split(".").length : 0;
       const pageNum = estimatedPage;
       estimatedPage += isTopLevel ? 3 : 1;
 
-      const titleStyle = `margin: 0; padding-left: ${indentPx}px; ${
-        isTopLevel ? "font-weight: bold; font-size: 13pt;" : "font-weight: normal; font-size: 12pt;"
-      }`;
+      // Thụt đầu dòng chuẩn học thuật bằng khoảng trắng không ngắt dòng
+      const indent = "&nbsp;".repeat(depth * 4);
+      const displayTitle = `${currentNumber}. ${node.title}`;
 
-      rowsHtml += `
-        <tr>
-          <td style="border: none; border-bottom: 1px dotted #9ca3af; padding: 5px 8px; vertical-align: bottom;">
-            <p style="${titleStyle}">
-              ${isTopLevel ? `<strong>${currentNumber}. ${node.title}</strong>` : `${currentNumber}. ${node.title}`}
-            </p>
-          </td>
-          <td style="border: none; border-bottom: 1px dotted #9ca3af; padding: 5px 8px; text-align: right; width: 70px; vertical-align: bottom; font-family: monospace;">
-            <p style="margin: 0; text-align: right; font-weight: ${isTopLevel ? "bold" : "normal"};">
-              ${pageNum}
-            </p>
-          </td>
-        </tr>
-      `;
+      // Tính toán độ dài chuỗi chấm (dot leaders) đều đặn theo chiều rộng trang
+      const approxLen = displayTitle.length + depth * 3;
+      const dotCount = Math.max(6, Math.min(48, Math.floor(65 - approxLen)));
+      const dotLeader = " " + ". ".repeat(dotCount).trim() + " ";
+
+      const itemStyle = isTopLevel
+        ? "margin-top: 10px; margin-bottom: 4px; font-size: 13pt; line-height: 1.6;"
+        : "margin-top: 3px; margin-bottom: 3px; font-size: 12pt; line-height: 1.5;";
+
+      if (isTopLevel) {
+        itemsHtml += `    <p style="${itemStyle}">${indent}<strong>${displayTitle}</strong> <span style="color: #6b7280;">${dotLeader}</span> <strong>Trang ${pageNum}</strong></p>\n`;
+      } else {
+        itemsHtml += `    <p style="${itemStyle}">${indent}${displayTitle} <span style="color: #9ca3af;">${dotLeader}</span> Trang ${pageNum}</p>\n`;
+      }
 
       if (node.children && node.children.length > 0) {
         traverse(node.children, currentNumber);
@@ -149,24 +149,11 @@ export function generateTableOfContentsHtml(nodes: OutlineNode[]): string {
   traverse(nodes);
 
   return `
-    <h2 style="text-align: center; margin-top: 24px; margin-bottom: 12px; font-weight: bold; letter-spacing: 0.5px;">
+    <h2 style="text-align: center; margin-top: 24px; margin-bottom: 16px; font-weight: bold; letter-spacing: 0.5px;">
       MỤC LỤC
     </h2>
-    <table class="academic-toc-table" style="width: 100%; border-collapse: collapse; margin: 12px 0 24px 0;">
-      <thead>
-        <tr>
-          <th style="border: none; border-bottom: 2px solid #1f2937; padding: 6px 8px; text-align: left; font-size: 11pt; font-weight: bold;">
-            <p style="margin: 0;"><strong>NỘI DUNG</strong></p>
-          </th>
-          <th style="border: none; border-bottom: 2px solid #1f2937; padding: 6px 8px; text-align: right; width: 70px; font-size: 11pt; font-weight: bold;">
-            <p style="margin: 0; text-align: right;"><strong>TRANG</strong></p>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        ${rowsHtml}
-      </tbody>
-    </table>
+    <div class="academic-toc-section" style="margin: 16px 0 24px 0;">
+${itemsHtml}    </div>
     <p></p>
   `;
 }

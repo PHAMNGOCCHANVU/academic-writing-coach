@@ -1,7 +1,6 @@
 'use client';
 import Link from 'next/link';
 import StepperBar from '@/components/StepperBar';
-import AIUseLog from '@/components/AIUseLog';
 import { TiptapEditor } from '@/components/editor/TiptapEditor';
 
 // Các Component hỗ trợ
@@ -80,8 +79,6 @@ export default function LandingPage() {
           <div className="tour-step-2 bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden my-4 min-h-[300px]">
             <TiptapEditor />
           </div>
-
-          <AIUseLog />
         </div>
       </section>
 

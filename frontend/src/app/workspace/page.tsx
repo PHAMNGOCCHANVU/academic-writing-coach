@@ -24,10 +24,8 @@ import { SearchFilters } from "@/components/literature/SearchFilters";
 import { CreditBalance } from "@/components/CreditBalance";
 import { ExportDropdown } from "@/components/workspace/ExportDropdown";
 import { ImportModal } from "@/components/workspace/ImportModal";
-import AIUseLog from "@/components/AIUseLog";
 import { formatAuthors, type LiteraturePaper, type LiteratureFilters, type SelectedPaperItem } from "@/components/literature/types";
 import { BibliographyView } from "@/components/citation/BibliographyView";
-import { AgentStepper } from "@/components/agents/AgentStepper";
 import {
   Check,
   Trash2,
@@ -51,8 +49,6 @@ import {
   ChevronRight,
   Maximize2,
   Minimize2,
-  PanelLeft,
-  PanelRight,
 } from "lucide-react";
 
 interface RawSubSection {
@@ -177,18 +173,14 @@ function WorkspaceContent() {
   const [isCitationModalOpen, setIsCitationModalOpen] = useState(false);
   const [citationSuggestion, setCitationSuggestion] = useState<{ originalText: string; suggestedText: string } | null>(null);
 
-  // Layout states: Resizable 3-columns and IDE bottom terminal
+  // Layout states: Resizable columns
   const [leftWidth, setLeftWidth] = useState(320);
   const [isLeftCollapsed, setIsLeftCollapsed] = useState(false);
   const [rightWidth, setRightWidth] = useState(380);
   const [isRightCollapsed, setIsRightCollapsed] = useState(false);
-  const [bottomHeight, setBottomHeight] = useState(260);
-  const [isBottomOpen, setIsBottomOpen] = useState(false);
-  const [isBottomMaximized, setIsBottomMaximized] = useState(false);
 
   const isResizingLeft = useRef(false);
   const isResizingRight = useRef(false);
-  const isResizingBottom = useRef(false);
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
@@ -198,17 +190,13 @@ function WorkspaceContent() {
       } else if (isResizingRight.current) {
         const newWidth = Math.min(Math.max(window.innerWidth - e.clientX, 260), 620);
         setRightWidth(newWidth);
-      } else if (isResizingBottom.current) {
-        const newHeight = Math.min(Math.max(window.innerHeight - e.clientY - 32, 140), 550);
-        setBottomHeight(newHeight);
       }
     };
 
     const handleMouseUp = () => {
-      if (isResizingLeft.current || isResizingRight.current || isResizingBottom.current) {
+      if (isResizingLeft.current || isResizingRight.current) {
         isResizingLeft.current = false;
         isResizingRight.current = false;
-        isResizingBottom.current = false;
         document.body.style.cursor = "";
         document.body.style.userSelect = "";
       }
@@ -233,13 +221,6 @@ function WorkspaceContent() {
     e.preventDefault();
     isResizingRight.current = true;
     document.body.style.cursor = "col-resize";
-    document.body.style.userSelect = "none";
-  };
-
-  const startResizingBottom = (e: React.MouseEvent) => {
-    e.preventDefault();
-    isResizingBottom.current = true;
-    document.body.style.cursor = "row-resize";
     document.body.style.userSelect = "none";
   };
 
@@ -705,20 +686,20 @@ function WorkspaceContent() {
 
   return (
     <div className="bg-white h-screen flex flex-col overflow-hidden text-gray-800 font-sans">
-      {/* Top Navigation */}
-      <header className="h-14 border-b border-gray-200 flex items-center justify-between px-4 shrink-0 bg-white z-20">
-        <div className="flex items-center space-x-3">
+      {/* Top Navigation - Google Docs Style Header (Row 1) */}
+      <header className="h-12 border-b border-gray-200 flex items-center justify-between px-3.5 shrink-0 bg-white z-20 select-none">
+        <div className="flex items-center space-x-2.5 min-w-0">
           <Link
             href="/dashboard"
-            className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center hover:bg-gray-200 transition text-gray-600 shrink-0"
+            className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-gray-100 transition text-gray-500 hover:text-gray-800 shrink-0"
             title="Về Dashboard"
           >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
             </svg>
           </Link>
 
-          {/* Chỉnh sửa Tên đề tài trực tiếp (Yêu cầu 3) */}
+          {/* Chỉnh sửa Tên đề tài trực tiếp (Google Docs style) */}
           {isEditingTopic ? (
             <div className="flex items-center gap-1.5">
               <input
@@ -730,12 +711,12 @@ function WorkspaceContent() {
                   if (e.key === "Escape") setIsEditingTopic(false);
                 }}
                 autoFocus
-                className="text-xs border border-purple-300 rounded px-2.5 py-1 font-medium text-gray-900 focus:outline-none focus:ring-1 focus:ring-purple-500 max-w-sm w-72"
+                className="text-xs font-semibold border border-purple-400 rounded px-2.5 py-1 text-gray-900 focus:outline-none focus:ring-1 focus:ring-purple-500 max-w-sm w-72"
               />
               <button
                 type="button"
                 onClick={handleSaveTopic}
-                className="text-green-600 hover:text-green-700 p-1"
+                className="text-emerald-600 hover:text-emerald-700 p-1 hover:bg-emerald-50 rounded"
                 title="Lưu tên đề tài (Enter)"
               >
                 <Check className="w-4 h-4" />
@@ -743,30 +724,29 @@ function WorkspaceContent() {
               <button
                 type="button"
                 onClick={() => setIsEditingTopic(false)}
-                className="text-gray-400 hover:text-gray-600 p-1"
+                className="text-gray-400 hover:text-gray-600 p-1 hover:bg-gray-100 rounded"
                 title="Hủy (Esc)"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
           ) : (
-            <div className="flex items-center gap-1.5 group max-w-md">
+            <div
+              onClick={handleStartEditTopic}
+              className="flex items-center gap-1.5 group cursor-pointer px-2 py-1 rounded-md hover:bg-gray-100 transition max-w-md"
+              title="Click để chỉnh sửa tên đề tài"
+            >
               <span className="font-semibold text-gray-900 text-sm truncate" title={project?.topic}>
                 {project?.topic || "Dự án nghiên cứu"}
               </span>
-              <button
-                type="button"
-                onClick={handleStartEditTopic}
-                className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-purple-600 transition p-1 shrink-0"
-                title="Chỉnh sửa tên đề tài"
-              >
-                <Pencil className="w-3.5 h-3.5" />
-              </button>
+              <Pencil className="w-3 h-3 opacity-0 group-hover:opacity-100 text-gray-400 hover:text-purple-600 transition shrink-0" />
             </div>
           )}
 
-          <div className="text-[11px] text-gray-500 bg-gray-100 px-2 py-1 rounded shrink-0">
-            {saveStatus}
+          {/* Trạng thái lưu (Cloud Save Status) */}
+          <div className="flex items-center gap-1.5 text-[11px] text-gray-500 bg-gray-50 border border-gray-200/60 px-2 py-0.5 rounded-full shrink-0">
+            <span className={`w-1.5 h-1.5 rounded-full ${saveStatus.includes("Đang") ? "bg-amber-400 animate-ping" : "bg-emerald-500"}`} />
+            <span>{saveStatus}</span>
           </div>
         </div>
 
@@ -775,7 +755,7 @@ function WorkspaceContent() {
           <button
             type="button"
             onClick={() => setIsImportModalOpen(true)}
-            className="inline-flex items-center gap-1.5 bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 text-xs px-3 py-1.5 rounded-md font-medium transition shadow-2xs active:scale-95"
+            className="inline-flex items-center gap-1.5 bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 text-xs px-2.5 py-1.5 rounded-md font-medium transition shadow-2xs active:scale-95"
             title="Nhập dàn ý hoặc tài liệu từ Word (.docx) hoặc Markdown (.md)"
           >
             <UploadCloud className="w-3.5 h-3.5 text-purple-600" />
@@ -793,18 +773,18 @@ function WorkspaceContent() {
           <button
             onClick={handleCheckCitations}
             disabled={checkingCitations}
-            className="bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-xs px-3 py-1.5 rounded-md font-medium transition flex items-center shadow-2xs"
+            className="bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-xs px-2.5 py-1.5 rounded-md font-medium transition flex items-center shadow-2xs disabled:opacity-60"
             title="Quét câu khẳng định thiếu nguồn & đối soát tài liệu (Chi phí: 2 Credits)"
           >
             {checkingCitations ? (
               <>
                 <div className="w-3.5 h-3.5 border-2 border-purple-600 border-t-transparent rounded-full animate-spin mr-1.5" />
-                Đang quét...
+                <span>Đang quét...</span>
               </>
             ) : (
               <>
                 <FileCheck className="w-3.5 h-3.5 mr-1.5 text-purple-600" />
-                Kiểm tra trích dẫn (2 Credits)
+                <span>Kiểm tra trích dẫn (2 Credits)</span>
               </>
             )}
           </button>
@@ -813,51 +793,25 @@ function WorkspaceContent() {
           <button
             onClick={handleSaveAll}
             disabled={saving}
-            className="bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs px-3 py-1.5 rounded-md font-medium transition flex items-center"
+            className="bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs px-2.5 py-1.5 rounded-md font-medium transition flex items-center disabled:opacity-60"
             title="Lưu đồng bộ cả dàn ý và bài viết vào cơ sở dữ liệu"
           >
             {saving ? "Đang lưu..." : "💾 Lưu bài viết"}
           </button>
 
-          <div className="h-5 w-px bg-gray-200 mx-0.5" />
-
-          {/* Nút Điều Khiển Bố Cục (Layout Panels: Trái / Terminal / Phải) */}
-          <div className="flex items-center bg-gray-100/90 rounded-lg p-0.5 border border-gray-200/80">
-            <button
-              type="button"
-              onClick={() => setIsLeftCollapsed(!isLeftCollapsed)}
-              className={`p-1.5 rounded transition ${
-                !isLeftCollapsed ? "bg-white text-purple-700 shadow-2xs font-semibold" : "text-gray-500 hover:text-gray-900"
-              }`}
-              title={isLeftCollapsed ? "Mở Cột Trái (Dàn ý)" : "Thu gọn Cột Trái (Dàn ý)"}
-            >
-              <PanelLeft className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsBottomOpen(!isBottomOpen)}
-              className={`p-1.5 rounded transition ${
-                isBottomOpen ? "bg-white text-purple-700 shadow-2xs font-semibold" : "text-gray-500 hover:text-gray-900"
-              }`}
-              title={isBottomOpen ? "Đóng Terminal AI Use Log" : "Mở Terminal AI Use Log"}
-            >
-              <Terminal className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsRightCollapsed(!isRightCollapsed)}
-              className={`p-1.5 rounded transition ${
-                !isRightCollapsed ? "bg-white text-purple-700 shadow-2xs font-semibold" : "text-gray-500 hover:text-gray-900"
-              }`}
-              title={isRightCollapsed ? "Mở Cột Phải (Tài liệu & AI)" : "Thu gọn Cột Phải (Tài liệu & AI)"}
-            >
-              <PanelRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <div className="h-5 w-px bg-gray-200 mx-0.5" />
+          <div className="h-4 w-px bg-gray-200 mx-1" />
 
           <CreditBalance initialBalance={user?.credits} refreshTrigger={creditTrigger} />
+
+          <Link
+            href="/user/profile"
+            className="flex items-center gap-1.5 p-1 rounded-lg hover:bg-gray-100 transition"
+            title="Quản lý tài khoản & Hồ sơ"
+          >
+            <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-purple-600 to-indigo-500 text-white font-bold text-xs flex items-center justify-center shadow-2xs">
+              {user?.name ? user.name.charAt(0).toUpperCase() : "U"}
+            </div>
+          </Link>
         </div>
       </header>
 
@@ -1053,104 +1007,33 @@ function WorkspaceContent() {
         </aside>
         )}
 
-        {/* Center: Interactive Editor Area */}
+        {/* Center: Interactive Editor Area (Google Docs Style) */}
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-white">
-          <div className="flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8">
-            <div className="mx-auto w-full max-w-4xl space-y-4">
-              <AgentStepper
-                steps={[
-                  { label: "Outline Agent", status: outline ? "success" : "pending" },
-                  { label: "Literature Agent", status: selectedPapers.length > 0 ? "success" : "pending" },
-                  { label: "Citation Agent", status: checkingCitations ? "running" : citationResult ? "success" : "pending" },
-                  { label: "Citation Formatter", status: citationResult?.bibliography?.length ? "success" : "pending" },
-                  { label: "Hoàn tất", status: citationResult ? "success" : "pending" },
-                ]}
-              />
-              <h1 className="pt-2 text-center text-2xl font-bold uppercase leading-snug text-gray-900">
-                {project?.topic}
-              </h1>
-              <TiptapEditor
-                value={editorContent}
-                onChange={(content) => {
-                  setEditorContent(content);
-                  setSaveStatus("Đang gõ...");
-                }}
-                placeholder="Bắt đầu viết nội dung nghiên cứu..."
-                insertReferenceHtml={insertReferenceHtml}
-                onReferenceInserted={() => setInsertReferenceHtml(null)}
-                scrollToHeadingText={scrollToHeadingText}
-                onInsertToc={() => {
-                  const tocHtml = generateTableOfContentsHtml(outlineNodes);
-                  setInsertReferenceHtml(tocHtml);
-                }}
-                highlightedSentences={citationResult?.missing_claims.map((claim) => claim.sentence) || []}
-                citationSuggestion={citationSuggestion}
-                onCitationSuggestionApplied={() => setCitationSuggestion(null)}
-                onAskAI={(text) => {
-                  setSelectedText(text);
-                  setIsAIResponsePanelOpen(true);
-                  setRightPanelTab("assistant");
-                  if (isRightCollapsed) setIsRightCollapsed(false);
-                }}
-              />
-            </div>
-          </div>
-
-          {/* IDE-style Bottom Terminal Panel: AI Use Log Dock */}
-          {isBottomOpen && (
-            <div
-              style={{ height: isBottomMaximized ? "75vh" : `${bottomHeight}px` }}
-              className="border-t-2 border-purple-600 bg-white flex flex-col shrink-0 shadow-lg relative transition-all duration-75"
-            >
-              {/* Drag handle */}
-              {!isBottomMaximized && (
-                <div
-                  onMouseDown={startResizingBottom}
-                  className="absolute -top-1 left-0 right-0 h-2 cursor-row-resize hover:bg-purple-500/40 z-20"
-                  title="Kéo lên/xuống để chỉnh độ cao Terminal"
-                />
-              )}
-
-              {/* Terminal Header */}
-              <div className="flex items-center justify-between px-3 py-1.5 bg-gray-900 text-gray-200 text-xs shrink-0 select-none">
-                <div className="flex items-center gap-2 font-mono">
-                  <Terminal className="w-3.5 h-3.5 text-purple-400" />
-                  <span className="font-semibold text-white">AI USE LOG & TRANSPARENCY</span>
-                  <span className="text-[10px] bg-gray-800 text-purple-300 px-1.5 py-0.5 rounded border border-gray-700">
-                    Terminal Dock
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setIsBottomMaximized(!isBottomMaximized)}
-                    className="p-1 text-gray-400 hover:text-white rounded hover:bg-gray-800 transition"
-                    title={isBottomMaximized ? "Thu nhỏ về độ cao mặc định" : "Mở rộng toàn màn hình"}
-                  >
-                    {isBottomMaximized ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsBottomOpen(false)}
-                    className="p-1 text-gray-400 hover:text-white rounded hover:bg-gray-800 transition"
-                    title="Đóng Terminal"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Terminal Content */}
-              <div className="flex-1 overflow-hidden">
-                <AIUseLog
-                  projectId={project?.id}
-                  refreshTrigger={creditTrigger}
-                  isDockMode={true}
-                />
-              </div>
-            </div>
-          )}
+          <TiptapEditor
+            value={editorContent}
+            onChange={(content) => {
+              setEditorContent(content);
+              setSaveStatus("Đang gõ...");
+            }}
+            placeholder="Bắt đầu viết nội dung nghiên cứu..."
+            insertReferenceHtml={insertReferenceHtml}
+            onReferenceInserted={() => setInsertReferenceHtml(null)}
+            scrollToHeadingText={scrollToHeadingText}
+            onInsertToc={() => {
+              const tocHtml = generateTableOfContentsHtml(outlineNodes);
+              setInsertReferenceHtml(tocHtml);
+            }}
+            highlightedSentences={citationResult?.missing_claims.map((claim) => claim.sentence) || []}
+            citationSuggestion={citationSuggestion}
+            onCitationSuggestionApplied={() => setCitationSuggestion(null)}
+            onAskAI={(text) => {
+              setSelectedText(text);
+              setIsAIResponsePanelOpen(true);
+              setRightPanelTab("assistant");
+              if (isRightCollapsed) setIsRightCollapsed(false);
+            }}
+            documentTitle={project?.topic}
+          />
 
           {/* Academic Workspace Status Bar */}
           <div className="h-7 border-t border-gray-200 bg-gray-50/90 px-3 flex items-center justify-between text-[11px] text-gray-500 shrink-0 select-none">
@@ -1163,20 +1046,16 @@ function WorkspaceContent() {
             </div>
 
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setIsBottomOpen(!isBottomOpen)}
-                className={`flex items-center gap-1 px-2 py-0.5 rounded transition ${
-                  isBottomOpen
-                    ? "bg-purple-100 text-purple-800 font-semibold"
-                    : "hover:bg-gray-200 text-gray-600"
-                }`}
-                title="Bật/Tắt Terminal Nhật ký tương tác AI"
+              <Link
+                href="/user/profile?tab=ai-log"
+                target="_blank"
+                className="flex items-center gap-1 px-2 py-0.5 rounded hover:bg-purple-100 text-purple-700 font-medium transition cursor-pointer"
+                title="Mở Nhật ký sử dụng AI trong trang Quản lý tài khoản"
               >
                 <Terminal className="w-3 h-3 text-purple-600" />
-                <span>AI Use Log</span>
-                {isBottomOpen ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
-              </button>
+                <span>Nhật ký AI</span>
+                <ExternalLink className="w-2.5 h-2.5 text-purple-400" />
+              </Link>
             </div>
           </div>
         </main>
