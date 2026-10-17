@@ -146,6 +146,7 @@ function WorkspaceContent() {
     replaceDocument,
     loadDocument,
     setSaveStatusText,
+    setDocumentVersion,
   } = useDocumentController({
     projectId,
     documentTitle: project?.topic,
@@ -161,7 +162,6 @@ function WorkspaceContent() {
   const saveStatus = saveStatusText;
   const setSaveStatus = setSaveStatusText;
   const editorDocument = documentJSON;
-  const setDocumentVersion = () => {};
   const [selectedText, setSelectedText] = useState("");
   const [isAIResponsePanelOpen, setIsAIResponsePanelOpen] = useState(false);
   const [creditTrigger, setCreditTrigger] = useState(0);
@@ -1361,12 +1361,12 @@ function WorkspaceContent() {
                 }}
                 onProposalReady={async (proposal) => {
                   if (proposal.tracked_html) {
-                    setEditorContent(proposal.tracked_html);
+                    setEditorContent(proposal.tracked_html, undefined, true);
                     setSaveStatus("Đã tải Track Changes từ Agent");
                   } else if (project?.id) {
                     const docRes = await documentApi.get(project.id).catch(() => null);
                     if (docRes?.success && docRes.document?.html) {
-                      setEditorContent(docRes.document.html);
+                      setEditorContent(docRes.document.html, docRes.document.version, true);
                       setSaveStatus("Đã tải Track Changes từ Agent");
                     }
                   }
@@ -1378,13 +1378,18 @@ function WorkspaceContent() {
                 }}
                 onApplyProposal={async (proposal, result) => {
                   if (result.success && project?.id) {
+                    const newVer = result.new_version;
                     if (result.content) {
-                      setEditorContent(result.content);
+                      setEditorContent(result.content, newVer, true);
                       setSaveStatus("Đã cập nhật từ AI Agent");
                     } else {
                       const docRes = await documentApi.get(project.id).catch(() => null);
                       if (docRes?.success && docRes.document?.html) {
-                        setEditorContent(docRes.document.html);
+                        setEditorContent(
+                          docRes.document.html,
+                          docRes.document.version ?? newVer,
+                          true
+                        );
                         setSaveStatus("Đã cập nhật từ AI Agent");
                       }
                     }
@@ -1401,7 +1406,7 @@ function WorkspaceContent() {
                   if (result.success && project?.id) {
                     const docRes = await documentApi.get(project.id).catch(() => null);
                     if (docRes?.success && docRes.document?.html) {
-                      setEditorContent(docRes.document.html);
+                      setEditorContent(docRes.document.html, docRes.document.version, true);
                       setSaveStatus("Đã hoàn tác");
                     }
                   }

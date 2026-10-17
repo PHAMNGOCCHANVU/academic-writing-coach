@@ -227,7 +227,6 @@ export function TiptapEditor({
       TextStyle,
       FontFamily,
       FontSize,
-      Underline,
       Highlight.configure({ multicolor: true }),
       DiffIns,
       DiffDel,
@@ -268,7 +267,11 @@ export function TiptapEditor({
       const normalized = normalizeDocumentToPages(initialDocument);
       const currentJSON = editor.getJSON();
       if (JSON.stringify(normalized) !== JSON.stringify(currentJSON)) {
-        editor.commands.setContent(normalized, { emitUpdate: false });
+        queueMicrotask(() => {
+          if (!editor.isDestroyed) {
+            editor.commands.setContent(normalized, { emitUpdate: false });
+          }
+        });
       }
       return;
     }
@@ -278,7 +281,11 @@ export function TiptapEditor({
       const wrapped = value.includes('data-type="page"')
         ? value
         : `<div data-type="page" data-page-number="1">${value}</div>`;
-      editor.commands.setContent(wrapped, { emitUpdate: false });
+      queueMicrotask(() => {
+        if (!editor.isDestroyed) {
+          editor.commands.setContent(wrapped, { emitUpdate: false });
+        }
+      });
     }
   }, [editor, value, initialDocument]);
 

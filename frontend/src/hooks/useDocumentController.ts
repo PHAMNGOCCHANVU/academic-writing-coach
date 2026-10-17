@@ -188,16 +188,47 @@ export function useDocumentController({
     []
   );
 
-  // External replacement (e.g. from template, import, or full reload)
+  // External replacement (e.g. from template, import, full reload, or AI Agent apply)
   const replaceDocument = useCallback(
-    (newContent: JSONContent | string) => {
+    (newContent: JSONContent | string, newVersion?: number, isAlreadySaved = false) => {
       if (typeof newContent === "string") {
         setDocumentHTML(newContent);
         setDocumentJSON(null);
+        latestHTMLRef.current = newContent;
       } else {
         const normalized = normalizeDocumentToPages(newContent);
         setDocumentJSON(normalized);
+        latestJSONRef.current = normalized;
       }
+
+      if (newVersion !== undefined && newVersion !== null) {
+        setDocumentVersion(newVersion);
+        versionRef.current = newVersion;
+      }
+
+      // If already saved on the server (e.g. from Agent apply), mark as clean and cancel pending autosaves
+      if (isAlreadySaved) {
+        setIsDirty(false);
+        setSaveStatus("saved");
+        setSaveStatusText("Đã cập nhật từ AI Agent");
+        if (debounceTimerRef.current) {
+          clearTimeout(debounceTimerRef.current);
+          debounceTimerRef.current = null;
+        }
+        if (projectId) {
+          try {
+            if (typeof newContent === "string") {
+              localStorage.setItem(`draft_doc_${projectId}`, newContent);
+            } else {
+              localStorage.setItem(`draft_doc_json_${projectId}`, JSON.stringify(newContent));
+            }
+          } catch {
+            // Ignore localStorage errors
+          }
+        }
+        return;
+      }
+
       setIsDirty(true);
       setSaveStatus("unsaved");
       setSaveStatusText("Chưa lưu...");
@@ -209,13 +240,14 @@ export function useDocumentController({
         saveDraft(true);
       }, 2000);
     },
-    [saveDraft]
+    [projectId, saveDraft]
   );
 
   return {
     documentJSON,
     documentHTML,
     documentVersion,
+    setDocumentVersion,
     saveStatus,
     saveStatusText,
     isLoading,
