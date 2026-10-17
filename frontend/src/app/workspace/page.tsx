@@ -16,6 +16,12 @@ import {
   CitationCheckResponse,
   CitationSuggestion,
 } from "@/lib/api";
+import type { JSONContent } from "@tiptap/core";
+import {
+  createStructuredDocument,
+  isStructuredDocument,
+} from "@/lib/document-model";
+import { useDocumentController } from "@/hooks/useDocumentController";
 import { OutlineEditor, OutlineNode, generateTableOfContentsHtml } from "@/components/outline/OutlineEditor";
 import { TiptapEditor } from "@/components/editor/TiptapEditor";
 import { AIResponsePanel } from "@/components/editor/AIResponsePanel";
@@ -125,11 +131,37 @@ function WorkspaceContent() {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saveStatus, setSaveStatus] = useState<string>("Đã lưu");
   const [activeTab, setActiveTab] = useState<"outline" | "suggestions">("outline");
   const [rightPanelTab, setRightPanelTab] = useState<"literature" | "assistant">("literature");
   const [literatureSubTab, setLiteratureSubTab] = useState<"search" | "saved">("search");
-  const [editorContent, setEditorContent] = useState("");
+
+  // Document Controller manages structured document, versioning, and debounced autosave cleanly
+  const {
+    documentJSON,
+    documentHTML,
+    documentVersion,
+    saveStatusText,
+    handleContentChange,
+    saveDraft,
+    replaceDocument,
+    loadDocument,
+    setSaveStatusText,
+  } = useDocumentController({
+    projectId,
+    documentTitle: project?.topic,
+    onVersionConflict: (serverVersion) => {
+      alert(
+        `Bản thảo đã được cập nhật ở phiên bản mới hơn (${serverVersion}) trên máy chủ. Vui lòng tải lại trang để tránh ghi đè.`
+      );
+    },
+  });
+
+  const editorContent = documentHTML;
+  const setEditorContent = replaceDocument;
+  const saveStatus = saveStatusText;
+  const setSaveStatus = setSaveStatusText;
+  const editorDocument = documentJSON;
+  const setDocumentVersion = () => {};
   const [selectedText, setSelectedText] = useState("");
   const [isAIResponsePanelOpen, setIsAIResponsePanelOpen] = useState(false);
   const [creditTrigger, setCreditTrigger] = useState(0);
@@ -260,32 +292,16 @@ function WorkspaceContent() {
 
           if (projData) setProject(projData);
 
-          let initialEditorHtml = "";
-          // 1. Ưu tiên cao nhất: Bản nháp đã lưu trên Database (Yêu cầu 2)
-          if (draftRes && draftRes.success && draftRes.document && draftRes.document.html) {
-            initialEditorHtml = draftRes.document.html;
-          } else if (typeof window !== "undefined") {
-            // 2. Dự phòng khẩn cấp: LocalStorage
-            const cachedLocal = localStorage.getItem("draft_doc_" + targetProjectId);
-            if (cachedLocal && cachedLocal.trim()) {
-              initialEditorHtml = cachedLocal;
-            }
-          }
-
+          let fallbackHtml = "";
           if (outlineRes.success && outlineRes.outline) {
             setOutline(outlineRes.outline);
             const nodes = transformBackendOutlineToNodes(outlineRes.outline.chapters);
             setOutlineNodes(nodes);
-            // 3. Nếu chưa từng có bài viết thì mới khởi tạo từ Dàn ý
-            if (!initialEditorHtml) {
-              initialEditorHtml = outlineNodesToHtml(nodes);
-            }
+            fallbackHtml = outlineNodesToHtml(nodes);
           }
 
-          if (initialEditorHtml) {
-            setEditorContent(initialEditorHtml);
-            setSaveStatus("Đã lưu");
-          }
+          // Khôi phục bản thảo qua useDocumentController (hỗ trợ JSONB, HTML fallback, và LocalStorage)
+          await loadDocument(targetProjectId, fallbackHtml);
 
           // Khôi phục danh sách tài liệu đã chọn từ Database
           if (selectedRes && selectedRes.selected_papers) {
@@ -311,37 +327,7 @@ function WorkspaceContent() {
     }
 
     loadData();
-  }, [projectId]);
-
-  // Cơ chế Tự động lưu ngầm (Debounce 2000ms Auto-save - Yêu cầu 2)
-  useEffect(() => {
-    if (isFirstMount.current) {
-      isFirstMount.current = false;
-      return;
-    }
-    if (!project || !editorContent) return;
-
-    // Backup tức thì vào LocalStorage
-    try {
-      localStorage.setItem("draft_doc_" + project.id, editorContent);
-    } catch {
-      // ignore
-    }
-
-    const timer = setTimeout(async () => {
-      try {
-        setSaveStatus("Đang lưu...");
-        await documentApi.save(project.id, editorContent);
-        const timeStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-        setSaveStatus(`Đã lưu lúc ${timeStr}`);
-      } catch (e) {
-        console.warn("Auto-save draft failed:", e);
-        setSaveStatus("Lỗi lưu tự động");
-      }
-    }, 2000);
-
-    return () => clearTimeout(timer);
-  }, [editorContent, project]);
+  }, [projectId, loadDocument]);
 
   // Handle Project-scoped Literature Search with 48h cache & Credit deduction
   const handleSearchLiterature = async () => {
@@ -598,18 +584,18 @@ function WorkspaceContent() {
   const handleSaveAll = async () => {
     if (!project) return;
     setSaving(true);
-    setSaveStatus("Đang lưu...");
+    setSaveStatusText("Đang lưu...");
     try {
       await Promise.all([
         outlineNodes.length > 0 ? outlineApi.update(project.id, outlineNodes, outline?.suggestions) : Promise.resolve(),
-        documentApi.save(project.id, editorContent),
+        saveDraft(true),
       ]);
       const timeStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-      setSaveStatus(`Đã lưu lúc ${timeStr}`);
+      setSaveStatusText(`Đã lưu lúc ${timeStr}`);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Đã có lỗi xảy ra";
       alert("Lưu thất bại: " + msg);
-      setSaveStatus("Lưu thất bại");
+      setSaveStatusText("Lưu thất bại");
     } finally {
       setSaving(false);
     }
@@ -1010,10 +996,11 @@ function WorkspaceContent() {
         {/* Center: Interactive Editor Area (Google Docs Style) */}
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-white">
           <TiptapEditor
-            value={editorContent}
-            onChange={(content) => {
-              setEditorContent(content);
-              setSaveStatus("Đang gõ...");
+            value={documentHTML}
+            initialDocument={documentJSON}
+            onChange={() => {}}
+            onDocumentChange={(document, html) => {
+              handleContentChange(document, html, wordCount);
             }}
             placeholder="Bắt đầu viết nội dung nghiên cứu..."
             insertReferenceHtml={insertReferenceHtml}

@@ -265,7 +265,8 @@ async def save_project_document(
     user_id: str,
     content: any,
     chapter_ref: str | None = None,
-    word_count: int = 0
+    word_count: int = 0,
+    base_version: int | None = None,
 ):
     try:
         from backend.models.draft_document import DraftDocument
@@ -282,6 +283,11 @@ async def save_project_document(
     )
     doc = result.scalar_one_or_none()
     now = datetime.now(timezone.utc)
+
+    if doc and base_version is not None and (doc.version or 1) != base_version:
+        raise ValueError(
+            f"Document revision conflict: expected {base_version}, current {(doc.version or 1)}"
+        )
 
     if not doc:
         doc = DraftDocument(

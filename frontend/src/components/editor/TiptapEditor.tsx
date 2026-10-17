@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import Placeholder from "@tiptap/extension-placeholder";
 import Highlight from "@tiptap/extension-highlight";
 import StarterKit from "@tiptap/starter-kit";
+import Document from "@tiptap/extension-document";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 
@@ -18,7 +19,7 @@ import { TextStyle } from "@tiptap/extension-text-style";
 import { FontFamily } from "@tiptap/extension-font-family";
 import { FontSize } from "./extensions/FontSize";
 
-import { Mark } from "@tiptap/core";
+import { Extension, Mark, type JSONContent } from "@tiptap/core";
 import { Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,10 @@ import "@/styles/editor.css";
 import { EditorToolbar } from "./EditorToolbar";
 import { AIBubbleMenu } from "./AIBubbleMenu";
 import { PaginatedView } from "./PaginatedView";
+import { PageNode } from "./extensions/PageNode";
+import { NodeId } from "./extensions/NodeId";
+import { createPaginationPlugin } from "./pagination/paginationDispatcher";
+import { normalizeDocumentToPages } from "@/lib/document-model";
 
 // Marks cho Inline Diff / Track Changes
 export const DiffIns = Mark.create({
@@ -134,7 +139,9 @@ const CustomTableHeader = TableHeader.extend({
 
 type TiptapEditorProps = {
   value?: string;
+  initialDocument?: JSONContent | null;
   onChange?: (content: string) => void;
+  onDocumentChange?: (document: JSONContent, html: string) => void;
   placeholder?: string;
   className?: string;
   editable?: boolean;
@@ -151,9 +158,15 @@ type TiptapEditorProps = {
   documentTitle?: string;
 };
 
+const PageDocument = Document.extend({
+  content: "page+",
+});
+
 export function TiptapEditor({
   value = "",
+  initialDocument = null,
   onChange,
+  onDocumentChange,
   placeholder = "Bắt đầu viết nội dung nghiên cứu...",
   className,
   editable = true,
@@ -175,11 +188,26 @@ export function TiptapEditor({
   const currentA4Mode = isA4Mode !== undefined ? isA4Mode : internalA4Mode;
   const toggleA4Mode = onToggleA4Mode || (() => setInternalA4Mode(!internalA4Mode));
 
+  const handlePageCountChange = useCallback((current: number, total: number) => {
+    setPageInfo((prev) => {
+      if (prev.current === current && prev.total === total) return prev;
+      return { current, total };
+    });
+  }, []);
+
+  const initialContent = initialDocument
+    ? normalizeDocumentToPages(initialDocument)
+    : value?.includes('data-type="page"')
+    ? value
+    : `<div data-type="page" data-page-number="1">${value || "<p></p>"}</div>`;
+
   const editor = useEditor({
     immediatelyRender: false,
     editable,
     extensions: [
+      PageDocument,
       StarterKit.configure({
+        document: false,
         heading: {
           levels: [1, 2, 3],
         },
@@ -187,6 +215,8 @@ export function TiptapEditor({
       Placeholder.configure({
         placeholder,
       }),
+      PageNode,
+      NodeId,
       CustomTable,
       TableRow,
       CustomTableHeader,
@@ -201,8 +231,18 @@ export function TiptapEditor({
       Highlight.configure({ multicolor: true }),
       DiffIns,
       DiffDel,
+      Extension.create({
+        name: "paginationPluginExtension",
+        addProseMirrorPlugins() {
+          return [
+            createPaginationPlugin(this.editor, {
+              onPageCountChange: handlePageCountChange,
+            }),
+          ];
+        },
+      }),
     ],
-    content: value || "<p></p>",
+    content: initialContent,
     editorProps: {
       attributes: {
         class: cn(
@@ -212,7 +252,10 @@ export function TiptapEditor({
       },
     },
     onUpdate: ({ editor }) => {
-      onChange?.(editor.getHTML());
+      const html = editor.getHTML();
+      const json = editor.getJSON();
+      onChange?.(html);
+      onDocumentChange?.(json, html);
     },
   });
 
@@ -221,11 +264,23 @@ export function TiptapEditor({
       return;
     }
 
-    const currentHtml = editor.getHTML();
-    if (value !== currentHtml) {
-      editor.commands.setContent(value || "<p></p>", { emitUpdate: false });
+    if (initialDocument) {
+      const normalized = normalizeDocumentToPages(initialDocument);
+      const currentJSON = editor.getJSON();
+      if (JSON.stringify(normalized) !== JSON.stringify(currentJSON)) {
+        editor.commands.setContent(normalized, { emitUpdate: false });
+      }
+      return;
     }
-  }, [editor, value]);
+
+    const currentHtml = editor.getHTML();
+    if (value && value !== currentHtml) {
+      const wrapped = value.includes('data-type="page"')
+        ? value
+        : `<div data-type="page" data-page-number="1">${value}</div>`;
+      editor.commands.setContent(wrapped, { emitUpdate: false });
+    }
+  }, [editor, value, initialDocument]);
 
   useEffect(() => {
     if (!editor || !insertReferenceHtml) {
@@ -407,7 +462,8 @@ export function TiptapEditor({
         isA4Mode={currentA4Mode}
         documentTitle={documentTitle}
         editor={editor}
-        onPageCountChange={(current, total) => setPageInfo({ current, total })}
+        pageInfo={pageInfo}
+        onPageCountChange={handlePageCountChange}
       >
         <EditorContent editor={editor} className="prose prose-neutral max-w-none" />
       </PaginatedView>

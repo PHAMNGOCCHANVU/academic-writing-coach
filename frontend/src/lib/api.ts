@@ -744,12 +744,17 @@ export const documentApi = {
     apiFetch<{ success: boolean; document: DocumentDraftData | null }>(
       `/api/v1/projects/${projectId}/document`
     ),
-  save: (projectId: string, content: string | Record<string, unknown>, wordCount = 0) =>
+  save: (
+    projectId: string,
+    content: string | Record<string, unknown>,
+    wordCount = 0,
+    baseVersion?: number
+  ) =>
     apiFetch<{ success: boolean; document: DocumentDraftData }>(
       `/api/v1/projects/${projectId}/document`,
       {
         method: "PUT",
-        body: JSON.stringify({ content, word_count: wordCount }),
+        body: JSON.stringify({ content, word_count: wordCount, base_version: baseVersion }),
       }
     ),
 };
@@ -793,4 +798,3 @@ export const importApi = {
     );
   },
 };
-
