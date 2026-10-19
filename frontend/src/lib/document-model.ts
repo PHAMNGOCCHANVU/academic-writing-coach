@@ -32,6 +32,96 @@ export function extractDocumentHtml(value: unknown): string {
   return "";
 }
 
+export const DEFAULT_DOCUMENT_ATTRS = {
+  headerLeft: "",
+  headerRight: "Academic Writing Coach",
+  footerLeft: "Bản thảo nghiên cứu",
+  footerRight: "",
+  pageSetup: {
+    size: "A4",
+    marginTop: 20,
+    marginBottom: 20,
+    marginLeft: 30,
+    marginRight: 20,
+  },
+};
+
+/**
+ * Normalizes any Tiptap JSON document into flat AST: `doc > block+` (Invariant 1 & 3).
+ * Backward-compatible: If the document contains old `page` nodes, it extracts and flattens
+ * their child blocks to root level, and migrates headerText/footerText to `doc.attrs`.
+ */
+export function normalizeDocumentToFlat(doc?: JSONContent | null): JSONContent {
+  if (!doc || typeof doc !== "object") {
+    return {
+      type: "doc",
+      attrs: { ...DEFAULT_DOCUMENT_ATTRS },
+      content: [{ type: "paragraph" }],
+    };
+  }
+
+  const existingAttrs = doc.attrs || {};
+  let headerLeft = existingAttrs.headerLeft ?? DEFAULT_DOCUMENT_ATTRS.headerLeft;
+  const headerRight = existingAttrs.headerRight ?? DEFAULT_DOCUMENT_ATTRS.headerRight;
+  let footerLeft = existingAttrs.footerLeft ?? DEFAULT_DOCUMENT_ATTRS.footerLeft;
+  const footerRight = existingAttrs.footerRight ?? DEFAULT_DOCUMENT_ATTRS.footerRight;
+  const pageSetup = existingAttrs.pageSetup ?? DEFAULT_DOCUMENT_ATTRS.pageSetup;
+
+  const rawContent = Array.isArray(doc.content) ? doc.content : [];
+  const flatBlocks: JSONContent[] = [];
+
+  for (const node of rawContent) {
+    if (!node || typeof node !== "object") continue;
+
+    if (node.type === "page") {
+      // Migrate legacy page node attrs if document attrs are not customized
+      if (node.attrs) {
+        if (
+          (!headerLeft || headerLeft === DEFAULT_DOCUMENT_ATTRS.headerLeft) &&
+          typeof node.attrs.headerText === "string"
+        ) {
+          headerLeft = node.attrs.headerText;
+        }
+        if (
+          (!footerLeft || footerLeft === DEFAULT_DOCUMENT_ATTRS.footerLeft) &&
+          typeof node.attrs.footerText === "string"
+        ) {
+          footerLeft = node.attrs.footerText;
+        }
+      }
+
+      // Unwrap children of the page node
+      if (Array.isArray(node.content)) {
+        for (const child of node.content) {
+          if (child && child.type !== "page") {
+            flatBlocks.push(child);
+          }
+        }
+      }
+    } else {
+      flatBlocks.push(node);
+    }
+  }
+
+  if (flatBlocks.length === 0) {
+    flatBlocks.push({ type: "paragraph" });
+  }
+
+  return {
+    ...doc,
+    type: "doc",
+    attrs: {
+      ...existingAttrs,
+      headerLeft,
+      headerRight,
+      footerLeft,
+      footerRight,
+      pageSetup,
+    },
+    content: flatBlocks,
+  };
+}
+
 export function createStructuredDocument(
   document: JSONContent,
   html: string
@@ -39,7 +129,7 @@ export function createStructuredDocument(
   return {
     format: "tiptap-json",
     schema_version: DOCUMENT_SCHEMA_VERSION,
-    document,
+    document: normalizeDocumentToFlat(document),
     html,
   };
 }
@@ -51,133 +141,16 @@ export type PageNodeAttrs = {
 };
 
 /**
- * Normalizes a Tiptap document so that top-level blocks are always contained in `page` nodes.
- * Automatically wraps legacy unpaginated content into Page 1.
+ * Legacy support: Converts doc to pages if required by external systems.
+ * For new architecture, delegates to normalizeDocumentToFlat.
  */
 export function normalizeDocumentToPages(doc?: JSONContent | null): JSONContent {
-  if (!doc || typeof doc !== "object") {
-    return {
-      type: "doc",
-      content: [
-        {
-          type: "page",
-          attrs: { pageNumber: 1 },
-          content: [{ type: "paragraph" }],
-        },
-      ],
-    };
-  }
-
-  const rawContent = Array.isArray(doc.content) ? doc.content : [];
-  if (rawContent.length === 0) {
-    return {
-      ...doc,
-      type: "doc",
-      content: [
-        {
-          type: "page",
-          attrs: { pageNumber: 1 },
-          content: [{ type: "paragraph" }],
-        },
-      ],
-    };
-  }
-
-  const hasPageNodes = rawContent.some((node) => node.type === "page");
-  if (hasPageNodes) {
-    const pages: JSONContent[] = [];
-    let orphanBuffer: JSONContent[] = [];
-
-    for (const node of rawContent) {
-      if (node.type === "page") {
-        if (orphanBuffer.length > 0) {
-          if (pages.length > 0) {
-            pages[pages.length - 1].content = [
-              ...(pages[pages.length - 1].content || []),
-              ...orphanBuffer,
-            ];
-          } else {
-            pages.push({
-              type: "page",
-              attrs: { pageNumber: 1 },
-              content: orphanBuffer,
-            });
-          }
-          orphanBuffer = [];
-        }
-        pages.push({
-          ...node,
-          content: Array.isArray(node.content) && node.content.length > 0 ? node.content : [{ type: "paragraph" }],
-        });
-      } else {
-        orphanBuffer.push(node);
-      }
-    }
-
-    if (orphanBuffer.length > 0) {
-      if (pages.length > 0) {
-        pages[pages.length - 1].content = [
-          ...(pages[pages.length - 1].content || []),
-          ...orphanBuffer,
-        ];
-      } else {
-        pages.push({
-          type: "page",
-          attrs: { pageNumber: 1 },
-          content: orphanBuffer,
-        });
-      }
-    }
-
-    pages.forEach((page, idx) => {
-      page.attrs = {
-        ...(page.attrs || {}),
-        pageNumber: idx + 1,
-      };
-    });
-
-    return {
-      ...doc,
-      type: "doc",
-      content: pages,
-    };
-  }
-
-  return {
-    ...doc,
-    type: "doc",
-    content: [
-      {
-        type: "page",
-        attrs: { pageNumber: 1 },
-        content: rawContent,
-      },
-    ],
-  };
+  return normalizeDocumentToFlat(doc);
 }
 
 /**
  * Extracts and flattens all content from page nodes into root level content.
- * Useful for exporting clean plain HTML or for Fluid mode.
  */
 export function unwrapPageNodes(doc?: JSONContent | null): JSONContent {
-  if (!doc || !Array.isArray(doc.content)) {
-    return doc || { type: "doc", content: [] };
-  }
-
-  const flattened: JSONContent[] = [];
-  for (const node of doc.content) {
-    if (node.type === "page" && Array.isArray(node.content)) {
-      flattened.push(...node.content);
-    } else {
-      flattened.push(node);
-    }
-  }
-
-  return {
-    ...doc,
-    type: "doc",
-    content: flattened,
-  };
+  return normalizeDocumentToFlat(doc);
 }
-

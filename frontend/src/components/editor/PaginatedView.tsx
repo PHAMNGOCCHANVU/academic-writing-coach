@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { type Editor } from "@tiptap/react";
-import { cn } from "@/lib/utils";
 
 interface PaginatedViewProps {
   children: React.ReactNode;
@@ -22,54 +21,45 @@ export function PaginatedView({
   onPageCountChange,
 }: PaginatedViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const measureRef = useRef<HTMLDivElement>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const onPageCountChangeRef = useRef(onPageCountChange);
-  onPageCountChangeRef.current = onPageCountChange;
+
+  useEffect(() => {
+    onPageCountChangeRef.current = onPageCountChange;
+  }, [onPageCountChange]);
 
   const totalPages = pageInfo?.total || 1;
-  const activeCurrentPage = pageInfo?.current || currentPage;
+  const activeCurrentPage = pageInfo?.current ?? currentPage;
 
-  // Sync document title and A4 mode to editor storage for PageNodeView
-  useEffect(() => {
-    if (!editor || editor.isDestroyed) return;
-    editor.commands.setPageOptions({
-      documentTitle: documentTitle || "Bản thảo học thuật",
-      isA4Mode,
-      totalPages,
-    });
-  }, [editor, documentTitle, isA4Mode, totalPages]);
-
-  // Track scroll position to update current page indicator
+  // Track scroll position to update current page indicator based on page breaks in view
   useEffect(() => {
     const container = containerRef.current;
     if (!container || !isA4Mode) return;
 
     const handleScroll = () => {
-      const pageElements = container.querySelectorAll(".a4-page-node-container");
-      if (pageElements.length === 0) return;
+      const containerRect = container.getBoundingClientRect();
+      const breakWidgets = container.querySelectorAll<HTMLElement>(".page-break-widget");
 
-      const containerTop = container.scrollTop;
-      const containerHeight = container.clientHeight;
-      const viewCenter = containerTop + containerHeight / 3;
-
-      let detectedPage = 1;
-      pageElements.forEach((el, index) => {
-        const htmlEl = el as HTMLElement;
-        if (htmlEl.offsetTop <= viewCenter) {
-          detectedPage = index + 1;
+      let currentScrolledPage = 1;
+      for (const widget of Array.from(breakWidgets)) {
+        const rect = widget.getBoundingClientRect();
+        // If widget has scrolled past the top half of the visible viewport
+        if (rect.top <= containerRect.top + containerRect.height / 3) {
+          const pageNum = parseInt(widget.getAttribute("data-page-number") || "1", 10);
+          currentScrolledPage = pageNum + 1;
         }
-      });
+      }
 
-      if (detectedPage !== activeCurrentPage) {
-        setCurrentPage(detectedPage);
-        onPageCountChangeRef.current?.(detectedPage, totalPages);
+      currentScrolledPage = Math.min(Math.max(1, currentScrolledPage), totalPages);
+      if (currentScrolledPage !== currentPage) {
+        setCurrentPage(currentScrolledPage);
+        onPageCountChangeRef.current?.(currentScrolledPage, totalPages);
       }
     };
 
     container.addEventListener("scroll", handleScroll, { passive: true });
     return () => container.removeEventListener("scroll", handleScroll);
-  }, [isA4Mode, activeCurrentPage, totalPages]);
+  }, [isA4Mode, totalPages, currentPage]);
 
   // Fluid / Pageless Mode
   if (!isA4Mode) {
@@ -96,21 +86,6 @@ export function PaginatedView({
         backgroundColor: "#f1f3f4",
       }}
     >
-      {/* Hidden calibration element to measure exact millimeter-to-pixel ratio */}
-      <div
-        ref={measureRef}
-        aria-hidden="true"
-        style={{
-          width: "210mm",
-          height: "297mm",
-          position: "absolute",
-          visibility: "hidden",
-          pointerEvents: "none",
-          top: -9999,
-          left: -9999,
-        }}
-      />
-
       {/* Top Banner Info */}
       <div className="mb-4 text-[11px] font-medium text-gray-600 flex items-center gap-2 select-none bg-white/90 backdrop-blur-xs px-4 py-1.5 rounded-full border border-gray-200/80 shadow-2xs">
         <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -123,7 +98,7 @@ export function PaginatedView({
         </span>
       </div>
 
-      {/* Document Content Canvas - Each PageNode renders as an isolated A4 Sheet */}
+      {/* Document Content Canvas - Flat AST with virtual Decoration breaks */}
       <div
         className="a4-document-canvas w-full flex flex-col items-center"
         onClick={(e) => {
@@ -133,7 +108,9 @@ export function PaginatedView({
           }
         }}
       >
-        {children}
+        <div className="a4-page-card">
+          {children}
+        </div>
       </div>
     </div>
   );

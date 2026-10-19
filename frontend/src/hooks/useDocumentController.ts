@@ -7,7 +7,7 @@ import {
   createStructuredDocument,
   extractDocumentHtml,
   isStructuredDocument,
-  normalizeDocumentToPages,
+  normalizeDocumentToFlat,
 } from "@/lib/document-model";
 
 export type SaveStatus = "saved" | "saving" | "unsaved" | "error";
@@ -68,7 +68,7 @@ export function useDocumentController({
         setSaveStatusText("Đang lưu...");
 
         const payload = currentJSON
-          ? createStructuredDocument(normalizeDocumentToPages(currentJSON), currentHTML)
+          ? createStructuredDocument(normalizeDocumentToFlat(currentJSON), currentHTML)
           : currentHTML;
 
         const response = await documentApi.save(
@@ -153,7 +153,7 @@ export function useDocumentController({
           setWordCount(docData.word_count || 0);
 
           if (isStructuredDocument(docData.content)) {
-            const normalized = normalizeDocumentToPages(docData.content.document);
+            const normalized = normalizeDocumentToFlat(docData.content.document);
             setDocumentJSON(normalized);
             setDocumentHTML(docData.html || docData.content.html || "");
           } else {
@@ -196,7 +196,7 @@ export function useDocumentController({
         setDocumentJSON(null);
         latestHTMLRef.current = newContent;
       } else {
-        const normalized = normalizeDocumentToPages(newContent);
+        const normalized = normalizeDocumentToFlat(newContent);
         setDocumentJSON(normalized);
         latestJSONRef.current = normalized;
       }

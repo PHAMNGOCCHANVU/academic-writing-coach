@@ -249,24 +249,39 @@
     widows: 2;
   }
 
-  .a4-canvas-container {
+  .a4-canvas-container,
+  .a4-document-canvas {
     background: transparent !important;
-    padding: 0 !important;
-  }
-
-  .a4-page-backgrounds {
-    display: none !important;
-  }
-
-  .a4-content-layer {
     padding: 0 !important;
     width: 100% !important;
   }
 
-  .a4-content-layer [data-paginated-break="true"] {
-    margin-top: 0 !important;
+  .a4-page-card {
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    width: 100% !important;
+    min-height: auto !important;
+  }
+
+  .page-break-widget {
     page-break-before: always !important;
     break-before: page !important;
+    width: 100% !important;
+    margin: 0 !important;
+  }
+
+  .page-break-gap {
+    display: none !important;
+  }
+
+  .page-break-bottom-spacer {
+    display: none !important;
+  }
+
+  .page-break-footer,
+  .page-break-header {
+    padding: 4px 0 !important;
   }
 }
 
@@ -288,23 +303,16 @@
   align-items: center;
 }
 
-.a4-page-node-container {
-  width: 210mm;
-  max-width: 210mm;
-  margin: 0 auto 28px auto;
-}
-
 .a4-page-card {
   width: 210mm;
-  height: 297mm;
-  max-height: 297mm;
+  min-height: 297mm;
   background-color: #ffffff;
   border-radius: 2px;
   border: 1px solid #dadce0;
   box-shadow: 0 1px 3px 0 rgba(60, 64, 67, 0.15), 0 4px 8px 3px rgba(60, 64, 67, 0.08);
   position: relative;
   box-sizing: border-box;
-  overflow: hidden;
+  padding: 20mm 20mm 20mm 30mm; /* Chuẩn NĐ 30/2020: Trên 20, Dưới 20, Trái 30, Phải 20 */
   transition: box-shadow 0.2s ease;
 }
 
@@ -312,17 +320,54 @@
   box-shadow: 0 2px 6px 0 rgba(60, 64, 67, 0.2), 0 6px 12px 4px rgba(60, 64, 67, 0.1);
 }
 
-.a4-page-content {
-  position: relative;
-  outline: none;
+/* ── Virtual Page Break Widgets (Decoration-only) ──────────────────── */
+.page-break-widget {
+  display: block;
+  width: 210mm;
+  margin-left: -30mm;
+  margin-right: -20mm;
+  user-select: none;
+  box-sizing: border-box;
 }
 
-/* Custom styling for paginated break elements */
-[data-paginated-break="true"] {
-  display: flow-root !important;
-  clear: both !important;
-  box-sizing: border-box !important;
-  transition: none !important;
+.page-break-bottom-spacer {
+  width: 100%;
+}
+
+.page-break-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 20mm 8px 30mm;
+  font-size: 10pt;
+  color: #6b7280;
+  font-style: italic;
+  border-top: 1px solid #e5e7eb;
+  background-color: #ffffff;
+  box-sizing: border-box;
+}
+
+.page-break-gap {
+  height: 28px;
+  width: 100%;
+  background-color: #f1f3f4;
+  border-top: 1px solid #dadce0;
+  border-bottom: 1px solid #dadce0;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.04);
+  box-sizing: border-box;
+}
+
+.page-break-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 20mm 8px 30mm;
+  font-size: 10pt;
+  color: #6b7280;
+  font-style: italic;
+  border-bottom: 1px solid #e5e7eb;
+  background-color: #ffffff;
+  box-sizing: border-box;
 }
 
 /* ── Inline Diff / Track Changes ───────────────────────────────────── */

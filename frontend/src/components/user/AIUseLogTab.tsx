@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { creditApi, AIUseLogItem, PaginatedAIUseLogs } from "@/lib/api";
+import { creditApi, AIUseLogItem } from "@/lib/api";
 import {
   Activity,
   Bot,
@@ -69,6 +69,7 @@ export function AIUseLogTab() {
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
 
   const fetchLogs = useCallback(async () => {
+    await Promise.resolve();
     setLoading(true);
     try {
       const agentFilter = selectedAgent !== "all" ? selectedAgent : undefined;

@@ -22,16 +22,7 @@ export function ProfileTab({ user, onUserUpdated }: ProfileTabProps) {
 
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    setFormData({
-      display_name: user.display_name || user.name || "",
-      phone: user.phone || "",
-      university: user.university || "",
-      faculty: user.faculty || "",
-      student_id: user.student_id || "",
-      bio: user.bio || "",
-    });
-  }, [user]);
+  
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;

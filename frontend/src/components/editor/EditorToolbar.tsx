@@ -29,6 +29,14 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 type EditorToolbarProps = {
   editor: Editor | null;
@@ -62,6 +70,11 @@ export function EditorToolbar({
   pageInfo,
 }: EditorToolbarProps) {
   const [isTableMenuOpen, setIsTableMenuOpen] = useState(false);
+  const [isHeaderFooterModalOpen, setIsHeaderFooterModalOpen] = useState(false);
+  const [headerLeftInput, setHeaderLeftInput] = useState("");
+  const [headerRightInput, setHeaderRightInput] = useState("");
+  const [footerLeftInput, setFooterLeftInput] = useState("");
+  const [footerRightInput, setFooterRightInput] = useState("");
 
   if (!editor) {
     return (
@@ -95,24 +108,28 @@ export function EditorToolbar({
     }
   };
 
-  const handleInsertHeader = () => {
-    editor
-      .chain()
-      .focus()
-      .insertContent(
-        `<div class="academic-header"><span>[TIÊU ĐỀ ĐẦU TRANG: TÊN ĐỀ TÀI / CHƯƠNG]</span><span>HỌC KỲ / NĂM HỌC</span></div><p></p>`
-      )
-      .run();
+  const openHeaderFooterModal = () => {
+    const docAttrs = (editor.state.doc.attrs || {}) as {
+      headerLeft?: string;
+      headerRight?: string;
+      footerLeft?: string;
+      footerRight?: string;
+    };
+    setHeaderLeftInput(docAttrs.headerLeft || "");
+    setHeaderRightInput(docAttrs.headerRight || "Academic Writing Coach");
+    setFooterLeftInput(docAttrs.footerLeft || "Bản thảo nghiên cứu");
+    setFooterRightInput(docAttrs.footerRight || "");
+    setIsHeaderFooterModalOpen(true);
   };
 
-  const handleInsertFooter = () => {
-    editor
-      .chain()
-      .focus()
-      .insertContent(
-        `<p></p><div class="academic-footer"><span>[TIÊU ĐỀ CHÂN TRANG: HỌ TÊN TÁC GIẢ]</span><span>TRANG 1</span></div><p></p>`
-      )
-      .run();
+  const handleSaveHeaderFooter = () => {
+    const tr = editor.state.tr;
+    tr.setDocAttribute("headerLeft", headerLeftInput);
+    tr.setDocAttribute("headerRight", headerRightInput);
+    tr.setDocAttribute("footerLeft", footerLeftInput);
+    tr.setDocAttribute("footerRight", footerRightInput);
+    editor.view.dispatch(tr);
+    setIsHeaderFooterModalOpen(false);
   };
 
   return (
@@ -419,8 +436,8 @@ export function EditorToolbar({
           variant="ghost"
           size="sm"
           className="h-7 px-2 text-[11px] font-medium text-gray-700 hover:bg-gray-200 flex items-center gap-1"
-          onClick={handleInsertHeader}
-          title="Chèn khung Tiêu đề Đầu trang (Header)"
+          onClick={openHeaderFooterModal}
+          title="Chỉnh sửa Tiêu đề Đầu trang (Header)"
         >
           <LayoutTemplate className="h-3.5 w-3.5 text-purple-600" />
           <span>Đầu trang</span>
@@ -431,8 +448,8 @@ export function EditorToolbar({
           variant="ghost"
           size="sm"
           className="h-7 px-2 text-[11px] font-medium text-gray-700 hover:bg-gray-200 flex items-center gap-1"
-          onClick={handleInsertFooter}
-          title="Chèn khung Tiêu đề Chân trang (Footer)"
+          onClick={openHeaderFooterModal}
+          title="Chỉnh sửa Tiêu đề Chân trang (Footer)"
         >
           <LayoutTemplate className="h-3.5 w-3.5 text-purple-600 rotate-180" />
           <span>Chân trang</span>
@@ -522,6 +539,93 @@ export function EditorToolbar({
           <Redo2 className="h-3.5 w-3.5" />
         </Button>
       </div>
+
+      {/* Dialog chỉnh sửa Header & Footer học thuật */}
+      {isHeaderFooterModalOpen && (
+        <Dialog open={isHeaderFooterModalOpen} onOpenChange={setIsHeaderFooterModalOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Cấu hình Tiêu đề Đầu trang & Chân trang</DialogTitle>
+              <DialogDescription>
+                Thiết lập thông tin Header và Footer hiển thị trên toàn bộ các trang A4 của bản thảo.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="grid gap-3 py-2">
+              <div className="grid gap-1">
+                <label className="text-xs font-semibold text-gray-700">
+                  Tiêu đề Đầu trang (Trái — vd: Tên đề tài / Chương)
+                </label>
+                <input
+                  type="text"
+                  value={headerLeftInput}
+                  onChange={(e) => setHeaderLeftInput(e.target.value)}
+                  placeholder="Nhập tên đề tài..."
+                  className="h-8 px-2.5 text-xs border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-purple-500"
+                />
+              </div>
+
+              <div className="grid gap-1">
+                <label className="text-xs font-semibold text-gray-700">
+                  Tiêu đề Đầu trang (Phải)
+                </label>
+                <input
+                  type="text"
+                  value={headerRightInput}
+                  onChange={(e) => setHeaderRightInput(e.target.value)}
+                  placeholder="Academic Writing Coach"
+                  className="h-8 px-2.5 text-xs border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-purple-500"
+                />
+              </div>
+
+              <div className="grid gap-1">
+                <label className="text-xs font-semibold text-gray-700">
+                  Tiêu đề Chân trang (Trái — vd: Tác giả / Đơn vị)
+                </label>
+                <input
+                  type="text"
+                  value={footerLeftInput}
+                  onChange={(e) => setFooterLeftInput(e.target.value)}
+                  placeholder="Bản thảo nghiên cứu"
+                  className="h-8 px-2.5 text-xs border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-purple-500"
+                />
+              </div>
+
+              <div className="grid gap-1">
+                <label className="text-xs font-semibold text-gray-700">
+                  Tiêu đề Chân trang (Phải — mặc định: Trang X / Y)
+                </label>
+                <input
+                  type="text"
+                  value={footerRightInput}
+                  onChange={(e) => setFooterRightInput(e.target.value)}
+                  placeholder="Để trống để hiển thị số trang tự động"
+                  className="h-8 px-2.5 text-xs border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-purple-500"
+                />
+              </div>
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsHeaderFooterModalOpen(false)}
+              >
+                Hủy
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                className="bg-purple-600 hover:bg-purple-700 text-white"
+                onClick={handleSaveHeaderFooter}
+              >
+                Áp dụng
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

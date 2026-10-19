@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import Placeholder from "@tiptap/extension-placeholder";
 import Highlight from "@tiptap/extension-highlight";
 import StarterKit from "@tiptap/starter-kit";
-import Document from "@tiptap/extension-document";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 
@@ -28,10 +27,10 @@ import "@/styles/editor.css";
 import { EditorToolbar } from "./EditorToolbar";
 import { AIBubbleMenu } from "./AIBubbleMenu";
 import { PaginatedView } from "./PaginatedView";
-import { PageNode } from "./extensions/PageNode";
+import { AcademicDocument } from "./extensions/AcademicDocument";
 import { NodeId } from "./extensions/NodeId";
-import { createPaginationPlugin } from "./pagination/paginationDispatcher";
-import { normalizeDocumentToPages } from "@/lib/document-model";
+import { createPaginationPlugin } from "./pagination/PaginationPlugin";
+import { normalizeDocumentToFlat } from "@/lib/document-model";
 
 // Marks cho Inline Diff / Track Changes
 export const DiffIns = Mark.create({
@@ -158,9 +157,8 @@ type TiptapEditorProps = {
   documentTitle?: string;
 };
 
-const PageDocument = Document.extend({
-  content: "page+",
-});
+// AcademicDocument replaces the old PageDocument schema (flat block+ structure)
+// The AcademicDocument extension is imported above and provides header/footer attrs.
 
 export function TiptapEditor({
   value = "",
@@ -196,16 +194,14 @@ export function TiptapEditor({
   }, []);
 
   const initialContent = initialDocument
-    ? normalizeDocumentToPages(initialDocument)
-    : value?.includes('data-type="page"')
-    ? value
-    : `<div data-type="page" data-page-number="1">${value || "<p></p>"}</div>`;
+    ? normalizeDocumentToFlat(initialDocument)
+    : value?.trim() ?? "<p></p>";
 
   const editor = useEditor({
     immediatelyRender: false,
     editable,
     extensions: [
-      PageDocument,
+      AcademicDocument,
       StarterKit.configure({
         document: false,
         heading: {
@@ -215,7 +211,7 @@ export function TiptapEditor({
       Placeholder.configure({
         placeholder,
       }),
-      PageNode,
+      // PageNode removed (single-instance pagination)
       NodeId,
       CustomTable,
       TableRow,
@@ -224,6 +220,7 @@ export function TiptapEditor({
       TextAlign.configure({
         types: ["heading", "paragraph"],
       }),
+      Underline,
       TextStyle,
       FontFamily,
       FontSize,
@@ -236,6 +233,7 @@ export function TiptapEditor({
           return [
             createPaginationPlugin(this.editor, {
               onPageCountChange: handlePageCountChange,
+              isA4Mode: currentA4Mode,
             }),
           ];
         },
@@ -264,7 +262,7 @@ export function TiptapEditor({
     }
 
     if (initialDocument) {
-      const normalized = normalizeDocumentToPages(initialDocument);
+      const normalized = normalizeDocumentToFlat(initialDocument);
       const currentJSON = editor.getJSON();
       if (JSON.stringify(normalized) !== JSON.stringify(currentJSON)) {
         queueMicrotask(() => {
@@ -278,12 +276,9 @@ export function TiptapEditor({
 
     const currentHtml = editor.getHTML();
     if (value && value !== currentHtml) {
-      const wrapped = value.includes('data-type="page"')
-        ? value
-        : `<div data-type="page" data-page-number="1">${value}</div>`;
       queueMicrotask(() => {
         if (!editor.isDestroyed) {
-          editor.commands.setContent(wrapped, { emitUpdate: false });
+          editor.commands.setContent(value, { emitUpdate: false });
         }
       });
     }

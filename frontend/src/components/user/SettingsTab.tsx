@@ -4,13 +4,11 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { authApi, userApi } from "@/lib/api";
 import {
-  Settings,
   Globe,
   Sliders,
   LogOut,
   AlertTriangle,
   Trash2,
-  Check,
   Shield,
   Loader2,
 } from "lucide-react";
