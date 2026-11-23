@@ -21,8 +21,11 @@ import {
   createStructuredDocument,
   isStructuredDocument,
 } from "@/lib/document-model";
+import { cn } from "@/lib/utils";
 import { useDocumentController } from "@/hooks/useDocumentController";
 import { OutlineEditor, OutlineNode, generateTableOfContentsHtml } from "@/components/outline/OutlineEditor";
+import { TableOfContentsPanel } from "@/components/workspace/TableOfContentsPanel";
+import type { HeadingItem } from "@/lib/semantic-tree";
 import { TiptapEditor } from "@/components/editor/TiptapEditor";
 import { AIResponsePanel } from "@/components/editor/AIResponsePanel";
 import { LiteratureList } from "@/components/literature/LiteratureList";
@@ -132,6 +135,8 @@ function WorkspaceContent() {
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState<"outline" | "suggestions">("outline");
+  const [liveHeadings, setLiveHeadings] = useState<HeadingItem[]>([]);
+  const [tocViewMode, setTocViewMode] = useState<"live_toc" | "outline_editor">("live_toc");
   const [rightPanelTab, setRightPanelTab] = useState<"literature" | "assistant">("literature");
   const [literatureSubTab, setLiteratureSubTab] = useState<"search" | "saved">("search");
 
@@ -663,9 +668,9 @@ function WorkspaceContent() {
 
   if (loading) {
     return (
-      <div className="h-screen flex flex-col items-center justify-center bg-gray-50 text-gray-700">
-        <div className="w-10 h-10 border-4 border-purple-600 border-t-transparent rounded-full animate-spin mb-3"></div>
-        <p className="text-sm font-medium">Đang tải không gian làm việc...</p>
+      <div className="h-screen flex flex-col items-center justify-center bg-slate-50 text-slate-700">
+        <div className="w-8 h-8 border-2 border-slate-900 border-t-transparent rounded-full animate-spin mb-3"></div>
+        <p className="text-xs font-medium">Đang tải không gian làm việc...</p>
       </div>
     );
   }
@@ -697,7 +702,7 @@ function WorkspaceContent() {
                   if (e.key === "Escape") setIsEditingTopic(false);
                 }}
                 autoFocus
-                className="text-xs font-semibold border border-purple-400 rounded px-2.5 py-1 text-gray-900 focus:outline-none focus:ring-1 focus:ring-purple-500 max-w-sm w-72"
+                className="text-xs font-semibold border border-slate-300 rounded px-2.5 py-1 text-slate-900 focus:outline-none focus:border-slate-900 max-w-sm w-72"
               />
               <button
                 type="button"
@@ -710,7 +715,7 @@ function WorkspaceContent() {
               <button
                 type="button"
                 onClick={() => setIsEditingTopic(false)}
-                className="text-gray-400 hover:text-gray-600 p-1 hover:bg-gray-100 rounded"
+                className="text-slate-400 hover:text-slate-600 p-1 hover:bg-slate-100 rounded"
                 title="Hủy (Esc)"
               >
                 <X className="w-4 h-4" />
@@ -719,18 +724,18 @@ function WorkspaceContent() {
           ) : (
             <div
               onClick={handleStartEditTopic}
-              className="flex items-center gap-1.5 group cursor-pointer px-2 py-1 rounded-md hover:bg-gray-100 transition max-w-md"
+              className="flex items-center gap-1.5 group cursor-pointer px-2 py-1 rounded-md hover:bg-slate-100 transition max-w-md"
               title="Click để chỉnh sửa tên đề tài"
             >
-              <span className="font-semibold text-gray-900 text-sm truncate" title={project?.topic}>
+              <span className="font-semibold text-slate-900 text-sm truncate" title={project?.topic}>
                 {project?.topic || "Dự án nghiên cứu"}
               </span>
-              <Pencil className="w-3 h-3 opacity-0 group-hover:opacity-100 text-gray-400 hover:text-purple-600 transition shrink-0" />
+              <Pencil className="w-3 h-3 opacity-0 group-hover:opacity-100 text-slate-400 hover:text-slate-900 transition shrink-0" />
             </div>
           )}
 
           {/* Trạng thái lưu (Cloud Save Status) */}
-          <div className="flex items-center gap-1.5 text-[11px] text-gray-500 bg-gray-50 border border-gray-200/60 px-2 py-0.5 rounded-full shrink-0">
+          <div className="flex items-center gap-1.5 text-[11px] text-slate-500 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-md shrink-0">
             <span className={`w-1.5 h-1.5 rounded-full ${saveStatus.includes("Đang") ? "bg-amber-400 animate-ping" : "bg-emerald-500"}`} />
             <span>{saveStatus}</span>
           </div>
@@ -741,10 +746,10 @@ function WorkspaceContent() {
           <button
             type="button"
             onClick={() => setIsImportModalOpen(true)}
-            className="inline-flex items-center gap-1.5 bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 text-xs px-2.5 py-1.5 rounded-md font-medium transition shadow-2xs active:scale-95"
+            className="inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs px-2.5 py-1.5 rounded-md font-medium transition shadow-none active:scale-95"
             title="Nhập dàn ý hoặc tài liệu từ Word (.docx) hoặc Markdown (.md)"
           >
-            <UploadCloud className="w-3.5 h-3.5 text-purple-600" />
+            <UploadCloud className="w-3.5 h-3.5 text-slate-700" />
             <span>Nhập tệp</span>
           </button>
 
@@ -759,17 +764,17 @@ function WorkspaceContent() {
           <button
             onClick={handleCheckCitations}
             disabled={checkingCitations}
-            className="bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-xs px-2.5 py-1.5 rounded-md font-medium transition flex items-center shadow-2xs disabled:opacity-60"
+            className="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs px-2.5 py-1.5 rounded-md font-medium transition flex items-center shadow-none disabled:opacity-60"
             title="Quét câu khẳng định thiếu nguồn & đối soát tài liệu (Chi phí: 2 Credits)"
           >
             {checkingCitations ? (
               <>
-                <div className="w-3.5 h-3.5 border-2 border-purple-600 border-t-transparent rounded-full animate-spin mr-1.5" />
+                <div className="w-3.5 h-3.5 border-2 border-slate-900 border-t-transparent rounded-full animate-spin mr-1.5" />
                 <span>Đang quét...</span>
               </>
             ) : (
               <>
-                <FileCheck className="w-3.5 h-3.5 mr-1.5 text-purple-600" />
+                <FileCheck className="w-3.5 h-3.5 mr-1.5 text-slate-700" />
                 <span>Kiểm tra trích dẫn (2 Credits)</span>
               </>
             )}
@@ -779,22 +784,22 @@ function WorkspaceContent() {
           <button
             onClick={handleSaveAll}
             disabled={saving}
-            className="bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs px-2.5 py-1.5 rounded-md font-medium transition flex items-center disabled:opacity-60"
+            className="bg-slate-900 hover:bg-slate-800 text-white text-xs px-2.5 py-1.5 rounded-md font-medium transition flex items-center disabled:opacity-60"
             title="Lưu đồng bộ cả dàn ý và bài viết vào cơ sở dữ liệu"
           >
             {saving ? "Đang lưu..." : "💾 Lưu bài viết"}
           </button>
 
-          <div className="h-4 w-px bg-gray-200 mx-1" />
+          <div className="h-4 w-px bg-slate-200 mx-1" />
 
           <CreditBalance initialBalance={user?.credits} refreshTrigger={creditTrigger} />
 
           <Link
             href="/user/profile"
-            className="flex items-center gap-1.5 p-1 rounded-lg hover:bg-gray-100 transition"
+            className="flex items-center gap-1.5 p-1 rounded-md hover:bg-slate-100 transition"
             title="Quản lý tài khoản & Hồ sơ"
           >
-            <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-purple-600 to-indigo-500 text-white font-bold text-xs flex items-center justify-center shadow-2xs">
+            <div className="w-7 h-7 rounded-md bg-slate-900 text-white font-bold text-xs flex items-center justify-center shadow-none">
               {user?.name ? user.name.charAt(0).toUpperCase() : "U"}
             </div>
           </Link>
@@ -805,11 +810,11 @@ function WorkspaceContent() {
       <div className="flex-1 flex overflow-hidden">
         {/* Left Sidebar: Outline Agent & Editor */}
         {isLeftCollapsed ? (
-          <div className="w-9 border-r border-gray-200 bg-gray-50 flex flex-col items-center py-3 shrink-0 select-none">
+          <div className="w-9 border-r border-slate-200 bg-slate-50 flex flex-col items-center py-3 shrink-0 select-none">
             <button
               type="button"
               onClick={() => setIsLeftCollapsed(false)}
-              className="p-1.5 text-gray-500 hover:text-purple-600 hover:bg-purple-50 rounded-md transition"
+              className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-md transition"
               title="Mở rộng Dàn ý (Cột Trái)"
             >
               <PanelLeftOpen className="w-4 h-4" />
@@ -901,20 +906,74 @@ function WorkspaceContent() {
               ) : (
                 <div className="space-y-2">
                   <div className="text-[11px] text-gray-500 font-semibold uppercase px-1 tracking-wider mb-2 flex items-center justify-between">
-                    <span>Cấu trúc đề tài</span>
-                    <span className="text-purple-600 font-normal lowercase">{outlineNodes.length} chương</span>
+                    <div className="flex items-center gap-1 bg-gray-100 p-0.5 rounded-lg text-[10.5px]">
+                      <button
+                        type="button"
+                        onClick={() => setTocViewMode("live_toc")}
+                        className={cn(
+                          "px-2 py-0.5 rounded-md transition font-medium",
+                          tocViewMode === "live_toc"
+                            ? "bg-white text-purple-700 shadow-2xs font-semibold"
+                            : "text-gray-500 hover:text-gray-900"
+                        )}
+                      >
+                        Mục lục
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTocViewMode("outline_editor")}
+                        className={cn(
+                          "px-2 py-0.5 rounded-md transition font-medium",
+                          tocViewMode === "outline_editor"
+                            ? "bg-white text-purple-700 shadow-2xs font-semibold"
+                            : "text-gray-500 hover:text-gray-900"
+                        )}
+                      >
+                        Dàn ý AI
+                      </button>
+                    </div>
+                    <span className="text-purple-600 font-normal lowercase">
+                      {tocViewMode === "live_toc" ? `${liveHeadings.length} mục` : `${outlineNodes.length} chương`}
+                    </span>
                   </div>
-                  <OutlineEditor
-                    outline={outlineNodes}
-                    onChange={handleOutlineChange}
-                    title="Cấu trúc dàn ý"
-                    onNavigateToSection={(sectionTitle) => {
-                      setScrollToHeadingText(sectionTitle);
-                    }}
-                    onInsertTableOfContents={(tocHtml) => {
-                      setInsertReferenceHtml(tocHtml);
-                    }}
-                  />
+
+                  {tocViewMode === "live_toc" ? (
+                    <TableOfContentsPanel
+                      headings={liveHeadings}
+                      onHeadingClick={(heading) => {
+                        setScrollToHeadingText(heading.title);
+                      }}
+                      onInsertTocToDoc={() => {
+                        const nodesForToc = liveHeadings.length > 0
+                          ? liveHeadings.map((h) => ({
+                              id: h.id,
+                              title: h.title,
+                              level: h.level,
+                              children: (h.children || []).map((c) => ({
+                                id: c.id,
+                                title: c.title,
+                                level: c.level,
+                                children: [],
+                              })),
+                            }))
+                          : outlineNodes;
+                        const tocHtml = generateTableOfContentsHtml(nodesForToc);
+                        setInsertReferenceHtml(tocHtml);
+                      }}
+                    />
+                  ) : (
+                    <OutlineEditor
+                      outline={outlineNodes}
+                      onChange={handleOutlineChange}
+                      title="Cấu trúc dàn ý"
+                      onNavigateToSection={(sectionTitle) => {
+                        setScrollToHeadingText(sectionTitle);
+                      }}
+                      onInsertTableOfContents={(tocHtml) => {
+                        setInsertReferenceHtml(tocHtml);
+                      }}
+                    />
+                  )}
                 </div>
               )
             ) : (
@@ -1006,8 +1065,22 @@ function WorkspaceContent() {
             insertReferenceHtml={insertReferenceHtml}
             onReferenceInserted={() => setInsertReferenceHtml(null)}
             scrollToHeadingText={scrollToHeadingText}
+            onHeadingsChange={setLiveHeadings}
             onInsertToc={() => {
-              const tocHtml = generateTableOfContentsHtml(outlineNodes);
+              const nodesForToc = liveHeadings.length > 0
+                ? liveHeadings.map((h) => ({
+                    id: h.id,
+                    title: h.title,
+                    level: h.level,
+                    children: (h.children || []).map((c) => ({
+                      id: c.id,
+                      title: c.title,
+                      level: c.level,
+                      children: [],
+                    })),
+                  }))
+                : outlineNodes;
+              const tocHtml = generateTableOfContentsHtml(nodesForToc);
               setInsertReferenceHtml(tocHtml);
             }}
             highlightedSentences={citationResult?.missing_claims.map((claim) => claim.sentence) || []}

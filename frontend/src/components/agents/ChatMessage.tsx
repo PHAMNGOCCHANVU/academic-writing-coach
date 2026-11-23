@@ -7,12 +7,19 @@ import {
   Copy,
   Check,
   Zap,
-  Clock,
   Terminal,
   ArrowDownToLine,
   Replace,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ChatDiffViewer } from "@/components/editor/ChatDiffViewer";
+
+export interface ChatDiffPreviewData {
+  original_text?: string;
+  proposed_text: string;
+  tracked_html?: string | null;
+  target_section_id?: string;
+}
 
 export interface ChatMessageProps {
   id?: string;
@@ -23,8 +30,12 @@ export interface ChatMessageProps {
   creditsCharged?: number;
   actionType?: string;
   className?: string;
+  diffPreview?: ChatDiffPreviewData | null;
   onInsertAtCursor?: (content: string) => void;
   onReplaceSelection?: (content: string) => void;
+  onPushDiffToEditor?: (trackedHtml: string) => void;
+  onRejectDiff?: () => void;
+  onRefinePrompt?: (prompt: string) => void;
 }
 
 export function ChatMessage({
@@ -35,12 +46,17 @@ export function ChatMessage({
   creditsCharged,
   actionType,
   className,
+  diffPreview,
   onInsertAtCursor,
   onReplaceSelection,
+  onPushDiffToEditor,
+  onRejectDiff,
+  onRefinePrompt,
 }: ChatMessageProps) {
   const [copied, setCopied] = useState(false);
   const [inserted, setInserted] = useState(false);
   const [replaced, setReplaced] = useState(false);
+  const [isDiffDismissed, setIsDiffDismissed] = useState(false);
 
   const handleCopy = () => {
     navigator.clipboard.writeText(content);
@@ -138,6 +154,29 @@ export function ChatMessage({
         >
           {content}
         </div>
+
+        {/* Step 1: Inline Chat Diff Viewer if available */}
+        {!isUser && diffPreview && !isDiffDismissed && (
+          <ChatDiffViewer
+            originalText={diffPreview.original_text}
+            proposedText={diffPreview.proposed_text || content}
+            trackedHtml={diffPreview.tracked_html}
+            onReplace={() => {
+              const htmlToPush =
+                diffPreview.tracked_html ||
+                (diffPreview.original_text
+                  ? `<p><del class="diff-del">${diffPreview.original_text}</del><ins class="diff-ins">${diffPreview.proposed_text}</ins></p>`
+                  : `<p><ins class="diff-ins">${diffPreview.proposed_text}</ins></p>`);
+              onPushDiffToEditor?.(htmlToPush);
+              setIsDiffDismissed(true);
+            }}
+            onReject={() => {
+              onRejectDiff?.();
+              setIsDiffDismissed(true);
+            }}
+            onRefinePrompt={onRefinePrompt}
+          />
+        )}
 
         {/* Footer actions */}
         {!isUser && (

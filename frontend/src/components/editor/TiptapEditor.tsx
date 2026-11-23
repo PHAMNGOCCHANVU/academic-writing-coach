@@ -31,6 +31,8 @@ import { AcademicDocument } from "./extensions/AcademicDocument";
 import { NodeId } from "./extensions/NodeId";
 import { createPaginationPlugin } from "./pagination/PaginationPlugin";
 import { normalizeDocumentToFlat } from "@/lib/document-model";
+import { extractHeadingsFromDoc, type HeadingItem } from "@/lib/semantic-tree";
+import { EditorDiffFloatingBar } from "./EditorDiffFloatingBar";
 
 // Marks cho Inline Diff / Track Changes
 export const DiffIns = Mark.create({
@@ -155,6 +157,8 @@ type TiptapEditorProps = {
   isA4Mode?: boolean;
   onToggleA4Mode?: () => void;
   documentTitle?: string;
+  onHeadingsChange?: (headings: HeadingItem[]) => void;
+  onPendingDiffCountChange?: (count: number) => void;
 };
 
 // AcademicDocument replaces the old PageDocument schema (flat block+ structure)
@@ -179,12 +183,45 @@ export function TiptapEditor({
   isA4Mode,
   onToggleA4Mode,
   documentTitle,
+  onHeadingsChange,
+  onPendingDiffCountChange,
 }: TiptapEditorProps) {
   const highlightedKey = useRef("");
   const [internalA4Mode, setInternalA4Mode] = useState(true);
   const [pageInfo, setPageInfo] = useState({ current: 1, total: 1 });
+  const [pendingDiffCount, setPendingDiffCount] = useState(0);
   const currentA4Mode = isA4Mode !== undefined ? isA4Mode : internalA4Mode;
   const toggleA4Mode = onToggleA4Mode || (() => setInternalA4Mode(!internalA4Mode));
+
+  const syncHeadingsAndDiffs = useCallback((ed: any) => {
+    if (!ed || !ed.state) return;
+    try {
+      const headings = extractHeadingsFromDoc(ed.state.doc);
+      onHeadingsChange?.(headings);
+
+      let diffs = 0;
+      let inDiff = false;
+      ed.state.doc.descendants((node: any) => {
+        if (node.isText) {
+          const hasDiff = node.marks?.some(
+            (m: any) => m.type.name === "diffIns" || m.type.name === "diffDel"
+          );
+          if (hasDiff && !inDiff) {
+            diffs++;
+            inDiff = true;
+          } else if (!hasDiff) {
+            inDiff = false;
+          }
+        } else {
+          inDiff = false;
+        }
+      });
+      setPendingDiffCount(diffs);
+      onPendingDiffCountChange?.(diffs);
+    } catch (err) {
+      console.warn("Failed to sync headings or diff count:", err);
+    }
+  }, [onHeadingsChange, onPendingDiffCountChange]);
 
   const handlePageCountChange = useCallback((current: number, total: number) => {
     setPageInfo((prev) => {
@@ -253,8 +290,61 @@ export function TiptapEditor({
       const json = editor.getJSON();
       onChange?.(html);
       onDocumentChange?.(json, html);
+      syncHeadingsAndDiffs(editor);
     },
   });
+
+  const handleAcceptAllDiffs = useCallback(() => {
+    if (!editor) return;
+    const { state, view } = editor;
+    let tr = state.tr;
+    const delRanges: { from: number; to: number }[] = [];
+
+    state.doc.descendants((node, pos) => {
+      if (node.isText && node.marks.some((m) => m.type.name === "diffDel")) {
+        delRanges.push({ from: pos, to: pos + node.nodeSize });
+      }
+    });
+
+    for (let i = delRanges.length - 1; i >= 0; i--) {
+      tr = tr.delete(delRanges[i].from, delRanges[i].to);
+    }
+
+    const diffInsType = state.schema.marks.diffIns;
+    if (diffInsType) {
+      tr = tr.removeMark(0, tr.doc.content.size, diffInsType);
+    }
+
+    view.dispatch(tr);
+    setPendingDiffCount(0);
+    onPendingDiffCountChange?.(0);
+  }, [editor, onPendingDiffCountChange]);
+
+  const handleRejectAllDiffs = useCallback(() => {
+    if (!editor) return;
+    const { state, view } = editor;
+    let tr = state.tr;
+    const insRanges: { from: number; to: number }[] = [];
+
+    state.doc.descendants((node, pos) => {
+      if (node.isText && node.marks.some((m) => m.type.name === "diffIns")) {
+        insRanges.push({ from: pos, to: pos + node.nodeSize });
+      }
+    });
+
+    for (let i = insRanges.length - 1; i >= 0; i--) {
+      tr = tr.delete(insRanges[i].from, insRanges[i].to);
+    }
+
+    const diffDelType = state.schema.marks.diffDel;
+    if (diffDelType) {
+      tr = tr.removeMark(0, tr.doc.content.size, diffDelType);
+    }
+
+    view.dispatch(tr);
+    setPendingDiffCount(0);
+    onPendingDiffCountChange?.(0);
+  }, [editor, onPendingDiffCountChange]);
 
   useEffect(() => {
     if (!editor) {
@@ -268,6 +358,13 @@ export function TiptapEditor({
         queueMicrotask(() => {
           if (!editor.isDestroyed) {
             editor.commands.setContent(normalized, { emitUpdate: false });
+            syncHeadingsAndDiffs(editor);
+          }
+        });
+      } else {
+        queueMicrotask(() => {
+          if (!editor.isDestroyed) {
+            syncHeadingsAndDiffs(editor);
           }
         });
       }
@@ -279,10 +376,17 @@ export function TiptapEditor({
       queueMicrotask(() => {
         if (!editor.isDestroyed) {
           editor.commands.setContent(value, { emitUpdate: false });
+          syncHeadingsAndDiffs(editor);
+        }
+      });
+    } else {
+      queueMicrotask(() => {
+        if (!editor.isDestroyed) {
+          syncHeadingsAndDiffs(editor);
         }
       });
     }
-  }, [editor, value, initialDocument]);
+  }, [editor, value, initialDocument, syncHeadingsAndDiffs]);
 
   useEffect(() => {
     if (!editor || !insertReferenceHtml) {
@@ -360,7 +464,7 @@ export function TiptapEditor({
   }, [editor, citationSuggestion, onCitationSuggestionApplied]);
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 h-full w-full bg-slate-100/70 overflow-hidden">
+    <div className="relative flex flex-col flex-1 min-h-0 h-full w-full bg-slate-100/70 overflow-hidden">
       {editor ? (
         <BubbleMenu
           editor={editor}
@@ -469,6 +573,13 @@ export function TiptapEditor({
       >
         <EditorContent editor={editor} className="prose prose-neutral max-w-none" />
       </PaginatedView>
+
+      {/* Floating Diff Review Bar fixed at bottom of Editor */}
+      <EditorDiffFloatingBar
+        pendingCount={pendingDiffCount}
+        onAcceptAll={handleAcceptAllDiffs}
+        onRejectAll={handleRejectAllDiffs}
+      />
     </div>
   );
 }

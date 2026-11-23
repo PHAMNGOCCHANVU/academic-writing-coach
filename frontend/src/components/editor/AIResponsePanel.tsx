@@ -1,11 +1,10 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import {
   Loader2,
   Sparkles,
-  Wand2,
   X,
   Send,
   BookOpen,
@@ -41,6 +40,7 @@ import type { OutlineNode } from "@/components/outline/OutlineEditor";
 import { useAgentJob } from "@/hooks/useAgentJob";
 import { JobProgress } from "@/components/agents/JobProgress";
 import { DiffViewer } from "@/components/editor/DiffViewer";
+import { ChatDiffViewer } from "@/components/editor/ChatDiffViewer";
 import { ChatMessage, type ChatMessageProps } from "@/components/agents/ChatMessage";
 
 export type AIResponsePanelProps = {
@@ -118,6 +118,8 @@ export function AIResponsePanel({
   }, [onUndoProposal]);
 
   // Hook for Multi-Agent Workspace Jobs
+  const [isProposalPushedToEditor, setIsProposalPushedToEditor] = useState(false);
+
   const {
     job,
     activeProposal,
@@ -142,9 +144,9 @@ export function AIResponsePanel({
     onProposalUndone: handleProposalUndone,
   });
 
-  // Notify parent component when activeProposal is ready with tracked_html
-  useEffect(() => {
-    if (activeProposal && activeProposal.status !== "applied" && activeProposal.status !== "rejected") {
+  const handlePushProposalToEditor = React.useCallback(() => {
+    if (activeProposal) {
+      setIsProposalPushedToEditor(true);
       onProposalReady?.(activeProposal);
     }
   }, [activeProposal, onProposalReady]);
@@ -190,12 +192,22 @@ export function AIResponsePanel({
         project_id: projectId,
       });
 
+      let diffData = null;
+      if (selectedText && selectedText.trim()) {
+        diffData = {
+          original_text: textToAnalyze,
+          proposed_text: res.response,
+          tracked_html: `<p><del class="diff-del">${textToAnalyze}</del><ins class="diff-ins">${res.response}</ins></p>`,
+        };
+      }
+
       const assistantMsg: ChatMessageProps = {
         role: "assistant",
         content: res.response,
         timestamp: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
         creditsCharged: 1,
         tokensUsed: res.tokens_used,
+        diffPreview: diffData,
       };
       setChatMessages((prev) => [...prev, assistantMsg]);
       onCreditDeducted?.();
@@ -355,6 +367,17 @@ export function AIResponsePanel({
           {/* Executive Summary & Track Changes Master Controls */}
           {activeProposal && (
             <div className="space-y-3.5">
+              {/* Step 1: Chat Diff Preview Card */}
+              {!isProposalPushedToEditor && activeProposal.status === "pending" && (
+                <ChatDiffViewer
+                  proposedText={activeProposal.tracked_html || ""}
+                  trackedHtml={activeProposal.tracked_html}
+                  targetSectionTitle={activeProposal.target_section_id || undefined}
+                  onReplace={handlePushProposalToEditor}
+                  onReject={() => rejectAll(activeProposal.proposal_id)}
+                />
+              )}
+
               {/* Status Header Card */}
               <div className="rounded-2xl border border-purple-200/80 bg-gradient-to-br from-purple-50/90 via-indigo-50/40 to-white p-3.5 shadow-xs">
                 <div className="flex items-center justify-between gap-2 mb-2">
@@ -738,6 +761,12 @@ export function AIResponsePanel({
                   {...msg}
                   onInsertAtCursor={onInsertAtCursor}
                   onReplaceSelection={onReplaceSelection}
+                  onPushDiffToEditor={(trackedHtml) => {
+                    onReplaceSelection?.(trackedHtml);
+                  }}
+                  onRefinePrompt={(refineText) => {
+                    handleAsk("custom", refineText);
+                  }}
                 />
               ))
             )}

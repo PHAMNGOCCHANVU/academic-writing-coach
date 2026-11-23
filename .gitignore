@@ -22,3 +22,6 @@ global-roles/
 docs/
 AGENTS.md
 project-context.md
+CLAUDE.md
+.ai-agents/
+.claude/

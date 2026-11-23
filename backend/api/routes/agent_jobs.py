@@ -10,7 +10,7 @@ Provides the 6 endpoints defined in requirements.md §6:
 """
 
 import logging
-from typing import List, Optional
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -173,6 +173,12 @@ async def create_job(
             )
 
     # Create job record
+    init_context_snapshot = {}
+    if body.target_section_id:
+        init_context_snapshot["target_section_id"] = body.target_section_id
+    if body.semantic_context:
+        init_context_snapshot["semantic_context"] = body.semantic_context
+
     job = AgentJob(
         user_id=current_user.id,
         project_id=body.project_id,
@@ -182,6 +188,7 @@ async def create_job(
         status="queued",
         plan=plan.get("stages"),
         estimated_credits=estimated_credits,
+        context_snapshot=init_context_snapshot or None,
         idempotency_key=body.idempotency_key,
     )
     db.add(job)
@@ -205,6 +212,7 @@ async def create_job(
     if body.mode == "ask":
         # Ask mode: execute inline (synchronous)
         result = await _execute_ask_inline(db, job, current_user, body)
+        diff_preview = result.get("diff_preview") if isinstance(result, dict) else None
         return CreateJobResponse(
             job_id=job.id,
             status=job.status,
@@ -212,6 +220,7 @@ async def create_job(
             estimated_credits=estimated_credits,
             plan=plan.get("stages"),
             result=result,
+            diff_preview=diff_preview,
         )
     else:
         # Auto mode: execute in background with isolated session & task registry
@@ -273,9 +282,35 @@ async def _execute_ask_inline(
 
     duration_ms = int((time.time() - start) * 1000)
 
+    diff_preview = None
+    if body.selection and body.selection.strip():
+        try:
+            from backend.services.proposal_service import proposal_service
+        except ImportError:
+            from services.proposal_service import proposal_service
+
+        tracked_html, ops = proposal_service.generate_tracked_html(
+            before=body.selection.strip(),
+            after=response_text.strip(),
+        )
+        diff_preview = {
+            "original_text": body.selection.strip(),
+            "proposed_text": response_text.strip(),
+            "tracked_html": tracked_html,
+            "target_section_id": body.target_section_id,
+            "operations_count": len(ops),
+        }
+
     job.status = "completed"
     job.actual_credits = 1
-    job.result = {"response": response_text, "tokens": usage.get("total_tokens", 0)}
+    job_result = {
+        "response": response_text,
+        "tokens": usage.get("total_tokens", 0),
+    }
+    if diff_preview:
+        job_result["diff_preview"] = diff_preview
+
+    job.result = job_result
     await db.commit()
 
     try:
@@ -293,7 +328,7 @@ async def _execute_ask_inline(
     except Exception as e:
         logger.warning("Failed to log ask usage: %s", e)
 
-    return {"response": response_text, "tokens": usage.get("total_tokens", 0)}
+    return job_result
 
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -332,6 +367,19 @@ def _build_get_job_response(job: AgentJob) -> GetJobResponse:
         for p in job.proposals
     ]
 
+    diff_preview = None
+    if job.result and isinstance(job.result, dict) and "diff_preview" in job.result:
+        diff_preview = job.result["diff_preview"]
+    elif proposals_data:
+        latest_prop = proposals_data[0]
+        diff_preview = {
+            "proposal_id": latest_prop.proposal_id,
+            "tracked_html": latest_prop.tracked_html,
+            "summary": latest_prop.summary,
+            "target_section_id": latest_prop.target_section_id,
+            "status": latest_prop.status,
+        }
+
     return GetJobResponse(
         job_id=job.id,
         project_id=job.project_id,
@@ -344,6 +392,7 @@ def _build_get_job_response(job: AgentJob) -> GetJobResponse:
         estimated_credits=job.estimated_credits or 0,
         actual_credits=job.actual_credits or 0,
         result=job.result,
+        diff_preview=diff_preview,
         error=job.error,
         created_at=job.created_at.isoformat() if job.created_at else None,
         started_at=job.started_at.isoformat() if job.started_at else None,

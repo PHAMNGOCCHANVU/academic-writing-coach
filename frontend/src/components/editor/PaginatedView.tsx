@@ -81,19 +81,16 @@ export function PaginatedView({
   return (
     <div
       ref={containerRef}
-      className="a4-canvas-container flex-1 overflow-y-auto flex flex-col items-center py-6 px-4"
-      style={{
-        backgroundColor: "#f1f3f4",
-      }}
+      className="a4-canvas-container flex-1 overflow-y-auto flex flex-col items-center py-6 px-4 bg-slate-100/60"
     >
       {/* Top Banner Info */}
-      <div className="mb-4 text-[11px] font-medium text-gray-600 flex items-center gap-2 select-none bg-white/90 backdrop-blur-xs px-4 py-1.5 rounded-full border border-gray-200/80 shadow-2xs">
-        <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+      <div className="mb-4 text-xs font-medium text-slate-600 flex items-center gap-2 select-none bg-white px-3 py-1 rounded-md border border-slate-200 shadow-none">
+        <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500" />
         <span>
-          Khổ A4 (210 × 297 mm) — Canh lề chuẩn NĐ 30/2020: Trái 30mm, Phải 20mm, Trên/Dưới 20mm
+          Khổ A4 (210 × 297 mm) — Căn lề chuẩn NĐ 30/2020
         </span>
-        <span className="text-gray-300">•</span>
-        <span className="font-semibold text-purple-700">
+        <span className="text-slate-300">•</span>
+        <span className="font-semibold text-slate-900">
           Trang {activeCurrentPage} / {totalPages}
         </span>
       </div>
@@ -108,7 +105,14 @@ export function PaginatedView({
           }
         }}
       >
-        <div className="a4-page-card">
+        <div
+          className="a4-page-card"
+          style={{
+            minHeight: totalPages > 1
+              ? `calc(${totalPages} * 297mm + ${(totalPages - 1) * 28}px)`
+              : "297mm",
+          }}
+        >
           {children}
         </div>
       </div>
