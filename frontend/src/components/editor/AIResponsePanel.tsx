@@ -275,7 +275,7 @@ export function AIResponsePanel({
       <div className="mb-3 flex items-start justify-between gap-3 shrink-0">
         <div>
           <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
-            <Sparkles className="h-4 w-4 text-purple-600" />
+            <Sparkles className="h-4 w-4 text-slate-900" />
             {title}
           </h3>
           <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
@@ -295,14 +295,14 @@ export function AIResponsePanel({
       </div>
 
       {/* Dual-Mode Segmented Tabs (Ask vs Auto) */}
-      <div className="mb-3 flex items-center rounded-xl bg-muted/70 p-1 text-xs shrink-0 border border-border/50">
+      <div className="mb-3 flex items-center rounded-lg bg-slate-100 p-1 text-xs shrink-0 border border-slate-200">
         <button
           type="button"
           onClick={() => setPanelMode("auto")}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg font-medium transition ${
+          className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-md font-medium transition ${
             panelMode === "auto"
-              ? "bg-white text-purple-700 font-bold shadow-xs border border-purple-200"
-              : "text-muted-foreground hover:text-foreground"
+              ? "bg-white text-slate-900 font-semibold shadow-none border border-slate-200"
+              : "text-slate-600 hover:text-slate-900"
           }`}
         >
           <Zap className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
@@ -311,10 +311,10 @@ export function AIResponsePanel({
         <button
           type="button"
           onClick={() => setPanelMode("ask")}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg font-medium transition ${
+          className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-md font-medium transition ${
             panelMode === "ask"
-              ? "bg-white text-purple-700 font-bold shadow-xs border border-purple-200"
-              : "text-muted-foreground hover:text-foreground"
+              ? "bg-white text-slate-900 font-semibold shadow-none border border-slate-200"
+              : "text-slate-600 hover:text-slate-900"
           }`}
         >
           <BookOpen className="h-3.5 w-3.5" />
@@ -324,12 +324,12 @@ export function AIResponsePanel({
 
       {/* Credit Warning Banner */}
       {isOutOfCredits && (
-        <div className="mb-3 rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-800 shrink-0">
+        <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-800 shrink-0">
           <div className="flex items-center justify-between">
             <span className="font-semibold">⚠️ Bạn đã hết Credits học thuật</span>
             <Link
               href="/pricing"
-              className="text-purple-700 underline font-bold hover:text-purple-900"
+              className="text-slate-900 underline font-semibold hover:text-slate-700"
             >
               Nạp thêm
             </Link>
@@ -379,10 +379,10 @@ export function AIResponsePanel({
               )}
 
               {/* Status Header Card */}
-              <div className="rounded-2xl border border-purple-200/80 bg-gradient-to-br from-purple-50/90 via-indigo-50/40 to-white p-3.5 shadow-xs">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 shadow-none">
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-purple-100 text-purple-800 border border-purple-200">
-                    <Sparkles className="h-3 w-3 text-purple-600" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-800 border border-slate-200">
+                    <Sparkles className="h-3 w-3 text-slate-900" />
                     {activeProposal.status === "applied"
                       ? "Đã áp dụng vào bài viết"
                       : activeProposal.status === "rejected"
@@ -402,9 +402,9 @@ export function AIResponsePanel({
                 </p>
 
                 {/* Metrics Row */}
-                <div className="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-purple-100/80">
-                  <div className="bg-white/80 rounded-xl p-2 border border-purple-100 flex items-center gap-2">
-                    <div className="h-7 w-7 rounded-lg bg-emerald-50 flex items-center justify-center shrink-0 border border-emerald-100">
+                <div className="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-slate-200">
+                  <div className="bg-white rounded-lg p-2 border border-slate-200 flex items-center gap-2">
+                    <div className="h-7 w-7 rounded-md bg-emerald-50 flex items-center justify-center shrink-0 border border-emerald-100">
                       <FileText className="h-3.5 w-3.5 text-emerald-600" />
                     </div>
                     <div>
@@ -415,8 +415,8 @@ export function AIResponsePanel({
                     </div>
                   </div>
 
-                  <div className="bg-white/80 rounded-xl p-2 border border-purple-100 flex items-center gap-2">
-                    <div className="h-7 w-7 rounded-lg bg-blue-50 flex items-center justify-center shrink-0 border border-blue-100">
+                  <div className="bg-white rounded-lg p-2 border border-slate-200 flex items-center gap-2">
+                    <div className="h-7 w-7 rounded-md bg-blue-50 flex items-center justify-center shrink-0 border border-blue-100">
                       <BookOpen className="h-3.5 w-3.5 text-blue-600" />
                     </div>
                     <div>
@@ -564,12 +564,12 @@ export function AIResponsePanel({
             <div className="space-y-3.5">
               {/* Selected Text context card if available */}
               {selectedText && (
-                <div className="rounded-xl border border-border bg-muted/20 p-2.5 text-xs">
-                  <div className="flex justify-between items-center mb-1 text-[10px] font-bold uppercase tracking-wider text-purple-700">
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs">
+                  <div className="flex justify-between items-center mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-900">
                     <span>Đoạn văn bản trọng tâm</span>
                     <span className="text-muted-foreground">{selectedText.length} ký tự</span>
                   </div>
-                  <p className="line-clamp-3 italic text-[11px] text-foreground border-l-2 border-purple-500 pl-2">
+                  <p className="line-clamp-3 italic text-[11px] text-foreground border-l-2 border-slate-900 pl-2">
                     &quot;{selectedText}&quot;
                   </p>
                 </div>
@@ -585,7 +585,7 @@ export function AIResponsePanel({
                   onChange={(e) => setAutoGoalPrompt(e.target.value)}
                   placeholder="Ví dụ: Soạn thảo phần Tổng quan nghiên cứu dựa trên 5 bài báo đã chọn, bổ sung trích dẫn chuẩn APA 7..."
                   rows={3}
-                  className="w-full rounded-xl border border-input bg-background p-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-purple-500 transition"
+                  className="w-full rounded-md border border-slate-200 bg-white p-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-slate-900 transition"
                 />
               </div>
 
@@ -604,15 +604,15 @@ export function AIResponsePanel({
                         onClick={() => {
                           setAutoGoalPrompt(tpl.prompt);
                         }}
-                        className="w-full text-left p-2 rounded-xl border border-border bg-white hover:border-purple-300 hover:bg-purple-50/40 text-xs transition flex items-center justify-between group"
+                        className="w-full text-left p-2 rounded-md border border-slate-200 bg-white hover:border-slate-400 hover:bg-slate-50 text-xs transition flex items-center justify-between group"
                       >
                         <div className="flex items-center gap-2">
-                          <Icon className="h-3.5 w-3.5 text-purple-600 shrink-0" />
-                          <span className="font-medium text-gray-900 group-hover:text-purple-700">
+                          <Icon className="h-3.5 w-3.5 text-slate-700 shrink-0" />
+                          <span className="font-medium text-slate-900 group-hover:text-slate-900">
                             {tpl.title}
                           </span>
                         </div>
-                        <ArrowRight className="h-3 w-3 text-gray-300 group-hover:text-purple-600 shrink-0 transition" />
+                        <ArrowRight className="h-3 w-3 text-slate-400 group-hover:text-slate-900 shrink-0 transition" />
                       </button>
                     );
                   })}
@@ -620,13 +620,13 @@ export function AIResponsePanel({
               </div>
 
               {/* Integrity Disclaimer */}
-              <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-xs">
+              <div className="rounded-md border border-amber-200 bg-amber-50/60 p-3 text-xs">
                 <label className="flex items-start gap-2 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={disclaimerAccepted}
                     onChange={(e) => setDisclaimerAccepted(e.target.checked)}
-                    className="h-3.5 w-3.5 rounded border-amber-400 text-purple-600 focus:ring-purple-500 mt-0.5"
+                    className="h-3.5 w-3.5 rounded border-amber-400 text-slate-900 focus:ring-0 mt-0.5 accent-slate-900"
                   />
                   <span className="text-[11px] text-amber-900 leading-snug">
                     Tôi cam kết kiểm tra lại toàn bộ dẫn chứng, nguồn tài liệu và chịu trách nhiệm liêm chính về nội dung học thuật trước khi áp dụng.
@@ -643,7 +643,7 @@ export function AIResponsePanel({
                   !disclaimerAccepted ||
                   (!autoGoalPrompt.trim() && !selectedText?.trim())
                 }
-                className="w-full bg-purple-600 hover:bg-purple-700 text-white font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 transition"
+                className="w-full bg-slate-900 hover:bg-slate-800 text-white font-medium py-2 rounded-md text-xs flex items-center justify-center gap-2 shadow-none disabled:opacity-50 transition"
               >
                 {isJobCreating ? (
                   <>
@@ -670,11 +670,11 @@ export function AIResponsePanel({
           {/* Selected Quote Card if text is selected */}
           {selectedText && (
             <div className="rounded-xl border border-border bg-muted/30 p-2.5 shrink-0 mb-3">
-              <div className="flex justify-between items-center mb-1 text-[10px] font-bold uppercase tracking-wider text-purple-700">
+              <div className="flex justify-between items-center mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-900">
                 <span>Đoạn văn bản được chọn</span>
                 <span className="text-muted-foreground">{selectedText.length} ký tự</span>
               </div>
-              <blockquote className="border-l-2 border-purple-600 pl-2.5 text-[11px] leading-relaxed text-foreground max-h-24 overflow-y-auto italic">
+              <blockquote className="border-l-2 border-slate-900 pl-2.5 text-[11px] leading-relaxed text-foreground max-h-24 overflow-y-auto italic">
                 &quot;{selectedText}&quot;
               </blockquote>
             </div>
@@ -684,7 +684,7 @@ export function AIResponsePanel({
           <div className="mb-3 shrink-0">
             <div className="text-xs font-semibold text-foreground mb-1.5 flex justify-between items-center">
               <span>Tác vụ cố vấn nhanh</span>
-              <span className="text-[10px] font-medium text-purple-600 bg-purple-50 px-1.5 py-0.5 rounded">
+              <span className="text-[10px] font-medium text-slate-700 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded">
                 🪙 1 Credit / lần
               </span>
             </div>
@@ -693,13 +693,13 @@ export function AIResponsePanel({
                 type="button"
                 onClick={() => handleAsk("explain")}
                 disabled={isAsking || (!selectedText && !customQuestion)}
-                className={`flex items-center gap-1.5 rounded-lg border p-2 text-left text-xs font-medium transition ${
+                className={`flex items-center gap-1.5 rounded-md border p-2 text-left text-xs font-medium transition ${
                   activeAction === "explain" && isAsking
-                    ? "border-purple-600 bg-purple-50 text-purple-700"
-                    : "border-border bg-background hover:border-purple-300 hover:bg-purple-50/50 text-foreground"
+                    ? "border-slate-900 bg-slate-50 text-slate-900"
+                    : "border-slate-200 bg-white hover:border-slate-400 hover:bg-slate-50 text-slate-800"
                 } disabled:opacity-50`}
               >
-                <BookOpen className="h-3.5 w-3.5 text-purple-600 shrink-0" />
+                <BookOpen className="h-3.5 w-3.5 text-slate-700 shrink-0" />
                 <span className="truncate">Giải thích thuật ngữ</span>
               </button>
 
@@ -707,13 +707,13 @@ export function AIResponsePanel({
                 type="button"
                 onClick={() => handleAsk("summarize")}
                 disabled={isAsking || (!selectedText && !customQuestion)}
-                className={`flex items-center gap-1.5 rounded-lg border p-2 text-left text-xs font-medium transition ${
+                className={`flex items-center gap-1.5 rounded-md border p-2 text-left text-xs font-medium transition ${
                   activeAction === "summarize" && isAsking
-                    ? "border-purple-600 bg-purple-50 text-purple-700"
-                    : "border-border bg-background hover:border-purple-300 hover:bg-purple-50/50 text-foreground"
+                    ? "border-slate-900 bg-slate-50 text-slate-900"
+                    : "border-slate-200 bg-white hover:border-slate-400 hover:bg-slate-50 text-slate-800"
                 } disabled:opacity-50`}
               >
-                <FileText className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                <FileText className="h-3.5 w-3.5 text-slate-700 shrink-0" />
                 <span className="truncate">Tóm tắt ý chính</span>
               </button>
 
@@ -721,13 +721,13 @@ export function AIResponsePanel({
                 type="button"
                 onClick={() => handleAsk("academic_rewrite")}
                 disabled={isAsking || (!selectedText && !customQuestion)}
-                className={`flex items-center gap-1.5 rounded-lg border p-2 text-left text-xs font-medium transition ${
+                className={`flex items-center gap-1.5 rounded-md border p-2 text-left text-xs font-medium transition ${
                   activeAction === "academic_rewrite" && isAsking
-                    ? "border-purple-600 bg-purple-50 text-purple-700"
-                    : "border-border bg-background hover:border-purple-300 hover:bg-purple-50/50 text-foreground"
+                    ? "border-slate-900 bg-slate-50 text-slate-900"
+                    : "border-slate-200 bg-white hover:border-slate-400 hover:bg-slate-50 text-slate-800"
                 } disabled:opacity-50`}
               >
-                <GraduationCap className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                <GraduationCap className="h-3.5 w-3.5 text-slate-700 shrink-0" />
                 <span className="truncate">Viết lại học thuật</span>
               </button>
 
@@ -735,13 +735,13 @@ export function AIResponsePanel({
                 type="button"
                 onClick={() => handleAsk("critique")}
                 disabled={isAsking || (!selectedText && !customQuestion)}
-                className={`flex items-center gap-1.5 rounded-lg border p-2 text-left text-xs font-medium transition ${
+                className={`flex items-center gap-1.5 rounded-md border p-2 text-left text-xs font-medium transition ${
                   activeAction === "critique" && isAsking
-                    ? "border-purple-600 bg-purple-50 text-purple-700"
-                    : "border-border bg-background hover:border-purple-300 hover:bg-purple-50/50 text-foreground"
+                    ? "border-slate-900 bg-slate-50 text-slate-900"
+                    : "border-slate-200 bg-white hover:border-slate-400 hover:bg-slate-50 text-slate-800"
                 } disabled:opacity-50`}
               >
-                <Lightbulb className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                <Lightbulb className="h-3.5 w-3.5 text-slate-700 shrink-0" />
                 <span className="truncate">Phản biện luận cứ</span>
               </button>
             </div>
@@ -750,8 +750,8 @@ export function AIResponsePanel({
           {/* Chat Messages Stream */}
           <div className="flex-1 space-y-3 overflow-y-auto mb-3 pr-1">
             {chatMessages.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border bg-muted/10 p-4 text-center text-xs text-muted-foreground">
-                <Lightbulb className="h-4 w-4 mx-auto mb-1 text-amber-500" />
+              <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/50 p-4 text-center text-xs text-slate-500">
+                <Lightbulb className="h-4 w-4 mx-auto mb-1 text-slate-400" />
                 Chọn đoạn văn trong editor hoặc đặt câu hỏi học thuật trực tiếp dưới đây để nhận hướng dẫn.
               </div>
             ) : (
@@ -771,8 +771,8 @@ export function AIResponsePanel({
               ))
             )}
             {isAsking && (
-              <div className="flex items-center gap-2 p-3 bg-purple-50/60 rounded-xl text-xs text-purple-800 border border-purple-100">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-purple-600" />
+              <div className="flex items-center gap-2 p-3 bg-slate-50 rounded-md text-xs text-slate-700 border border-slate-200">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-900" />
                 <span>AI Coach đang suy nghĩ và tra cứu...</span>
               </div>
             )}
@@ -780,7 +780,7 @@ export function AIResponsePanel({
 
           {/* Ask Error */}
           {askError && (
-            <div className="mb-2 rounded-lg border border-red-200 bg-red-50 p-2 text-xs text-red-700">
+            <div className="mb-2 rounded-md border border-red-200 bg-red-50 p-2 text-xs text-red-700">
               {askError}
             </div>
           )}
@@ -797,14 +797,14 @@ export function AIResponsePanel({
                 }
               }}
               placeholder="Hỏi AI Coach về văn phong, trích dẫn..."
-              className="flex-1 rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-purple-500"
+              className="flex-1 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-slate-900"
             />
             <Button
               type="button"
               size="icon"
               onClick={() => handleAsk("custom", customQuestion)}
               disabled={isAsking || !customQuestion.trim()}
-              className="h-8 w-8 rounded-xl bg-purple-600 hover:bg-purple-700 text-white shrink-0"
+              className="h-8 w-8 rounded-md bg-slate-900 hover:bg-slate-800 text-white shrink-0"
             >
               <Send className="h-3.5 w-3.5" />
             </Button>

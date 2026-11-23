@@ -409,9 +409,9 @@ export function TiptapEditor({
       const text = el.textContent?.toLowerCase().trim() || "";
       if (text.includes(normalizedTarget) || normalizedTarget.includes(text)) {
         el.scrollIntoView({ behavior: "smooth", block: "center" });
-        el.classList.add("bg-purple-100", "transition-colors", "duration-500");
+        el.classList.add("bg-slate-200", "transition-colors", "duration-300");
         setTimeout(() => {
-          el.classList.remove("bg-purple-100");
+          el.classList.remove("bg-slate-200");
         }, 1800);
         break;
       }
@@ -475,7 +475,7 @@ export function TiptapEditor({
             type="button"
             variant="ghost"
             size="sm"
-            className={cn("h-7 px-2 text-xs", editor.isActive("bold") && "bg-purple-100 text-purple-700 font-bold")}
+            className={cn("h-7 px-2 text-xs rounded-md", editor.isActive("bold") ? "bg-slate-900 text-white font-semibold" : "text-slate-700 hover:bg-slate-100")}
             onClick={() => editor.chain().focus().toggleBold().run()}
             aria-label="Bold"
           >
@@ -485,7 +485,7 @@ export function TiptapEditor({
             type="button"
             variant="ghost"
             size="sm"
-            className={cn("h-7 px-2 text-xs", editor.isActive("italic") && "bg-purple-100 text-purple-700 font-bold")}
+            className={cn("h-7 px-2 text-xs rounded-md", editor.isActive("italic") ? "bg-slate-900 text-white font-semibold" : "text-slate-700 hover:bg-slate-100")}
             onClick={() => editor.chain().focus().toggleItalic().run()}
             aria-label="Italic"
           >
@@ -495,7 +495,7 @@ export function TiptapEditor({
             type="button"
             variant="ghost"
             size="sm"
-            className={cn("h-7 px-2 text-xs", editor.isActive("underline") && "bg-purple-100 text-purple-700 font-bold")}
+            className={cn("h-7 px-2 text-xs rounded-md", editor.isActive("underline") ? "bg-slate-900 text-white font-semibold" : "text-slate-700 hover:bg-slate-100")}
             onClick={() => editor.chain().focus().toggleUnderline().run()}
             aria-label="Underline"
           >

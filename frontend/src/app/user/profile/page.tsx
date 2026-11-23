@@ -68,14 +68,14 @@ function UserProfileContent() {
             </Link>
 
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center text-white shadow-xs">
+              <div className="w-8 h-8 rounded-md bg-slate-900 flex items-center justify-center text-white">
                 <GraduationCap className="w-4 h-4" />
               </div>
               <div>
                 <span className="font-bold text-gray-900 text-sm sm:text-base leading-tight block">
                   Agentic Writer
                 </span>
-                <span className="text-[10px] text-purple-700 font-semibold uppercase tracking-wider block">
+                <span className="text-[10px] text-slate-700 font-semibold uppercase tracking-wider block">
                   Cài đặt tài khoản
                 </span>
               </div>
@@ -84,15 +84,15 @@ function UserProfileContent() {
 
           <div className="flex items-center gap-3">
             {user && (
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-purple-50 border border-purple-200/80 text-xs font-semibold text-purple-800 shadow-2xs">
-                <Coins className="w-3.5 h-3.5 text-purple-600" />
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-800">
+                <Coins className="w-3.5 h-3.5 text-slate-700" />
                 <span>{user.credit_balance || user.credits || 0} Credits</span>
               </div>
             )}
 
             <Link
               href="/dashboard"
-              className="px-3.5 py-1.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 transition flex items-center gap-1.5 shadow-2xs"
+              className="px-3.5 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-gray-700 transition flex items-center gap-1.5"
             >
               <LayoutDashboard className="w-3.5 h-3.5 text-gray-500" />
               <span className="hidden sm:inline">Bảng điều khiển</span>
@@ -115,7 +115,7 @@ function UserProfileContent() {
 
         {loading ? (
           <div className="py-24 text-center">
-            <div className="w-10 h-10 border-3 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+            <div className="w-8 h-8 border-2 border-slate-900 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
             <p className="text-sm font-medium text-gray-500">Đang tải thông tin tài khoản...</p>
           </div>
         ) : !user ? (
@@ -164,7 +164,7 @@ export default function UserProfilePage() {
     <Suspense
       fallback={
         <div className="min-h-screen flex items-center justify-center bg-gray-50">
-          <div className="w-8 h-8 border-3 border-purple-600 border-t-transparent rounded-full animate-spin" />
+          <div className="w-8 h-8 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" />
         </div>
       }
     >

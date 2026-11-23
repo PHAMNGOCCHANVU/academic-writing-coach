@@ -23,17 +23,39 @@ test("A4 Page Styles in editor.css must use Flat Elevation (Zero Box-Shadow)", (
   assert.ok(content.includes("border: 1px solid #e2e8f0;"), ".a4-page-card must have single-pixel subtle border #e2e8f0");
 });
 
-test("Landing Page must not use purple-to-pink gradient on heading", () => {
-  const landingPath = path.resolve(__dirname, "../../frontend/src/app/page.tsx");
-  assert.ok(fs.existsSync(landingPath), "page.tsx must exist");
-  const content = fs.readFileSync(landingPath, "utf8");
+test("Frontend source code must contain zero purple styling tokens (100% Flat Design)", () => {
+  const srcDir = path.resolve(__dirname, "../../frontend/src");
+  
+  function scanDir(dir) {
+    const files = fs.readdirSync(dir);
+    let purpleCount = 0;
+    const purpleMatches = [];
 
-  assert.ok(
-    !content.includes("from-purple-600 to-pink-500"),
-    "Landing page heading must eliminate purple-to-pink gradient for Minimalism"
-  );
-  assert.ok(
-    !content.includes("animate-ping"),
-    "Landing page must eliminate distracting ping animation"
+    for (const file of files) {
+      const fullPath = path.join(dir, file);
+      const stat = fs.statSync(fullPath);
+      if (stat.isDirectory()) {
+        const sub = scanDir(fullPath);
+        purpleCount += sub.purpleCount;
+        purpleMatches.push(...sub.purpleMatches);
+      } else if (file.endsWith(".tsx") || file.endsWith(".ts") || file.endsWith(".css")) {
+        const content = fs.readFileSync(fullPath, "utf8");
+        const lines = content.split("\n");
+        lines.forEach((line, lineNum) => {
+          if (line.includes("purple")) {
+            purpleCount++;
+            purpleMatches.push(`${path.relative(srcDir, fullPath)}:${lineNum + 1}`);
+          }
+        });
+      }
+    }
+    return { purpleCount, purpleMatches };
+  }
+
+  const { purpleCount, purpleMatches } = scanDir(srcDir);
+  assert.equal(
+    purpleCount,
+    0,
+    `Found ${purpleCount} purple occurrences in frontend/src:\n${purpleMatches.join("\n")}`
   );
 });

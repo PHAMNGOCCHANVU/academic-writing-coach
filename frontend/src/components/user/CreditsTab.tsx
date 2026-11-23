@@ -41,14 +41,10 @@ export function CreditsTab({ creditBalance }: CreditsTabProps) {
   return (
     <div className="space-y-6">
       {/* Balance & Recharge Card */}
-      <div className="bg-gradient-to-br from-purple-900 via-indigo-900 to-purple-800 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
-        {/* Background decorative glow */}
-        <div className="absolute top-0 right-0 -mt-10 -mr-10 w-64 h-64 bg-purple-500/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 -mb-10 -ml-10 w-64 h-64 bg-pink-500/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      <div className="bg-slate-900 rounded-md p-6 sm:p-8 text-white border border-slate-800 relative">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/10 text-xs font-medium text-purple-200">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-slate-800 border border-slate-700 text-xs font-medium text-slate-300">
               <Zap className="w-3.5 h-3.5 text-amber-300" />
               <span>Số dư khả dụng</span>
             </div>
@@ -56,11 +52,11 @@ export function CreditsTab({ creditBalance }: CreditsTabProps) {
               <span className="text-4xl sm:text-5xl font-black tracking-tight text-white font-mono">
                 {creditBalance.toLocaleString()}
               </span>
-              <span className="text-lg font-semibold text-purple-200 uppercase tracking-wide">
+              <span className="text-lg font-semibold text-slate-300 uppercase tracking-wide">
                 Credits
               </span>
             </div>
-            <p className="text-xs text-purple-200/80 max-w-md">
+            <p className="text-xs text-slate-400 max-w-md">
               1 Credit ≈ 1 yêu cầu phân tích học thuật ngắn. Credits không có thời hạn hết hạn.
             </p>
           </div>
@@ -68,9 +64,9 @@ export function CreditsTab({ creditBalance }: CreditsTabProps) {
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
             <Link
               href="/pricing"
-              className="bg-white text-purple-900 hover:bg-purple-50 active:scale-98 font-bold px-6 py-3 rounded-xl text-sm transition shadow-lg flex items-center justify-center gap-2"
+              className="bg-white text-slate-900 hover:bg-slate-100 active:scale-98 font-bold px-6 py-3 rounded-md text-sm transition flex items-center justify-center gap-2"
             >
-              <PlusCircle className="w-4 h-4 text-purple-700" />
+              <PlusCircle className="w-4 h-4 text-slate-900" />
               <span>Nạp thêm Credits</span>
             </Link>
           </div>
@@ -117,7 +113,7 @@ export function CreditsTab({ creditBalance }: CreditsTabProps) {
         <div className="overflow-x-auto">
           {loading ? (
             <div className="py-12 text-center">
-              <div className="w-8 h-8 border-3 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+              <div className="w-8 h-8 border-2 border-slate-900 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
               <p className="text-xs text-gray-500">Đang tải lịch sử giao dịch...</p>
             </div>
           ) : transactions.length === 0 ? (

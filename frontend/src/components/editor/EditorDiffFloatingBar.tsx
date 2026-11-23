@@ -23,26 +23,23 @@ export function EditorDiffFloatingBar({
   return (
     <div
       className={cn(
-        "sticky bottom-4 z-40 mx-auto flex items-center justify-between gap-3 sm:gap-6 rounded-2xl bg-white/95 px-4 py-2.5 shadow-2xl backdrop-blur-md border border-purple-200/90 text-xs transition-all duration-300 animate-in fade-in slide-in-from-bottom-3 max-w-xl w-[92%]",
+        "sticky bottom-4 z-40 mx-auto flex items-center justify-between gap-3 sm:gap-6 rounded-md bg-white px-4 py-2.5 shadow-md border border-slate-300 text-xs transition-all duration-200 max-w-xl w-[92%]",
         className
       )}
-      style={{
-        boxShadow: "0 10px 25px -5px rgba(124, 58, 237, 0.15), 0 8px 10px -6px rgba(124, 58, 237, 0.1)",
-      }}
     >
       {/* Left info badge */}
       <div className="flex items-center gap-2.5 min-w-0">
-        <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-purple-600 text-white shrink-0 shadow-xs">
+        <div className="flex h-7 w-7 items-center justify-center rounded-md bg-slate-900 text-white shrink-0">
           <GitPullRequest className="h-4 w-4" />
         </div>
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5 font-bold text-gray-900 truncate">
+          <div className="flex items-center gap-1.5 font-bold text-slate-900 truncate">
             <span>Duyệt thay đổi (Track Changes)</span>
-            <span className="inline-flex items-center justify-center rounded-full bg-purple-100 text-purple-800 text-[11px] px-2 py-0.2 font-semibold">
+            <span className="inline-flex items-center justify-center rounded-md bg-slate-100 text-slate-800 text-[11px] px-2 py-0.5 font-semibold">
               {pendingCount}
             </span>
           </div>
-          <p className="text-[10.5px] text-gray-500 truncate hidden sm:block">
+          <p className="text-[10.5px] text-slate-500 truncate hidden sm:block">
             Nhấp từng đoạn để duyệt hoặc quyết định toàn bộ bản thảo
           </p>
         </div>
@@ -55,7 +52,7 @@ export function EditorDiffFloatingBar({
           variant="outline"
           size="sm"
           onClick={onRejectAll}
-          className="h-7 px-2.5 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200 rounded-xl transition"
+          className="h-7 px-2.5 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200 rounded-md transition"
           title="Bỏ qua toàn bộ nội dung mới và phục hồi nguyên văn bản gốc"
         >
           <X className="h-3.5 w-3.5 mr-1 text-red-500" />
@@ -66,7 +63,7 @@ export function EditorDiffFloatingBar({
           type="button"
           size="sm"
           onClick={onAcceptAll}
-          className="h-7 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl shadow-xs transition"
+          className="h-7 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-md shadow-xs transition"
           title="Chấp nhận toàn bộ nội dung mới vào bản thảo chính thức"
         >
           <Check className="h-3.5 w-3.5 mr-1" />

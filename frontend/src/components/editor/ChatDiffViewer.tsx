@@ -47,23 +47,23 @@ export function ChatDiffViewer({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-purple-200 bg-white shadow-sm overflow-hidden flex flex-col my-2.5",
+        "rounded-md border border-slate-200 bg-white overflow-hidden flex flex-col my-2.5",
         className
       )}
     >
       {/* Header Bar */}
-      <div className="bg-linear-to-r from-purple-50 via-indigo-50 to-white px-3.5 py-2.5 border-b border-purple-100 flex items-center justify-between gap-2 shrink-0">
+      <div className="bg-slate-50 px-3.5 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2">
-          <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-purple-600 text-white shadow-xs">
+          <div className="flex h-6 w-6 items-center justify-center rounded-md bg-slate-900 text-white">
             <Sparkles className="h-3.5 w-3.5" />
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-bold text-gray-900">
+              <span className="text-xs font-bold text-slate-900">
                 Đề xuất viết mới từ AI
               </span>
               {targetSectionTitle && (
-                <span className="text-[10px] bg-purple-100 text-purple-700 px-1.5 py-0.2 rounded font-medium truncate max-w-[140px]">
+                <span className="text-[10px] bg-slate-100 text-slate-800 px-1.5 py-0.5 rounded font-medium truncate max-w-[140px] border border-slate-200">
                   {targetSectionTitle}
                 </span>
               )}
@@ -75,15 +75,15 @@ export function ChatDiffViewer({
         </div>
 
         {/* View Mode Switcher */}
-        <div className="flex items-center bg-gray-100/90 rounded-lg p-0.5 text-[10.5px]">
+        <div className="flex items-center bg-slate-100 rounded-md p-0.5 text-[10.5px]">
           <button
             type="button"
             onClick={() => setViewMode("diff")}
             className={cn(
               "px-2 py-0.5 rounded-md transition font-medium",
               viewMode === "diff"
-                ? "bg-white text-purple-700 shadow-2xs font-semibold"
-                : "text-gray-500 hover:text-gray-900"
+                ? "bg-white text-slate-900 border border-slate-200 font-semibold"
+                : "text-slate-500 hover:text-slate-900"
             )}
             title="Xem so sánh gạch đỏ / xanh"
           >
@@ -95,8 +95,8 @@ export function ChatDiffViewer({
             className={cn(
               "px-2 py-0.5 rounded-md transition font-medium",
               viewMode === "preview"
-                ? "bg-white text-purple-700 shadow-2xs font-semibold"
-                : "text-gray-500 hover:text-gray-900"
+                ? "bg-white text-slate-900 border border-slate-200 font-semibold"
+                : "text-slate-500 hover:text-slate-900"
             )}
             title="Chỉ xem văn bản mới"
           >
@@ -109,8 +109,8 @@ export function ChatDiffViewer({
               className={cn(
                 "px-2 py-0.5 rounded-md transition font-medium",
                 viewMode === "split"
-                  ? "bg-white text-purple-700 shadow-2xs font-semibold"
-                  : "text-gray-500 hover:text-gray-900"
+                  ? "bg-white text-slate-900 border border-slate-200 font-semibold"
+                  : "text-slate-500 hover:text-slate-900"
               )}
               title="Chia 2 cột so sánh"
             >
@@ -179,13 +179,13 @@ export function ChatDiffViewer({
       </div>
 
       {/* Decision Action Buttons */}
-      <div className="px-3 py-2 bg-white border-t border-gray-100 flex items-center justify-between gap-2 shrink-0">
+      <div className="px-3 py-2 bg-white border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
         <Button
           type="button"
           variant="outline"
           size="sm"
           onClick={onReject}
-          className="text-xs text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200 h-8 gap-1 rounded-xl"
+          className="text-xs text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200 h-8 gap-1 rounded-md"
         >
           <X className="h-3.5 w-3.5" />
           <span>Reject All (✖)</span>
@@ -195,7 +195,7 @@ export function ChatDiffViewer({
           type="button"
           size="sm"
           onClick={onReplace}
-          className="text-xs bg-purple-600 hover:bg-purple-700 text-white font-semibold h-8 gap-1.5 rounded-xl shadow-xs"
+          className="text-xs bg-slate-900 hover:bg-slate-800 text-white font-medium h-8 gap-1.5 rounded-md"
           title="Đẩy văn bản ra trang giấy Editor dưới dạng Inline Diff"
         >
           <Check className="h-3.5 w-3.5" />
@@ -207,7 +207,7 @@ export function ChatDiffViewer({
       {onRefinePrompt && (
         <form
           onSubmit={handleRefineSubmit}
-          className="p-2 bg-purple-50/40 border-t border-purple-100/70 flex items-center gap-1.5 shrink-0"
+          className="p-2 bg-slate-50 border-t border-slate-200 flex items-center gap-1.5 shrink-0"
         >
           <input
             type="text"
@@ -215,13 +215,13 @@ export function ChatDiffViewer({
             onChange={(e) => setRefineInput(e.target.value)}
             disabled={isRefining}
             placeholder="Chưa ưng? Nhập yêu cầu sửa tiếp tại đây (ví dụ: Viết ngắn hơn)..."
-            className="flex-1 bg-white border border-purple-200 rounded-lg px-2.5 py-1 text-[11px] placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-purple-500 disabled:opacity-50"
+            className="flex-1 bg-white border border-slate-300 rounded-md px-2.5 py-1 text-[11px] placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-slate-500 disabled:opacity-50"
           />
           <Button
             type="submit"
             size="sm"
             disabled={isRefining || !refineInput.trim()}
-            className="h-7 w-7 p-0 bg-purple-600 hover:bg-purple-700 text-white rounded-lg shrink-0"
+            className="h-7 w-7 p-0 bg-slate-900 hover:bg-slate-800 text-white rounded-md shrink-0"
             title="Gửi lệnh chỉnh sửa tiếp"
           >
             {isRefining ? (

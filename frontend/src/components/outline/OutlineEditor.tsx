@@ -199,13 +199,13 @@ export function OutlineEditor({
   };
 
   return (
-    <div className="flex flex-col h-full bg-white rounded-lg border border-gray-200 overflow-hidden shadow-xs">
+    <div className="flex flex-col h-full bg-white rounded-md border border-slate-200 overflow-hidden">
       {/* Header Bar */}
-      <div className="p-3 border-b border-gray-100 bg-gray-50/70 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-bold text-gray-800">
-          <Bookmark className="w-3.5 h-3.5 text-purple-600" />
+      <div className="p-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+          <Bookmark className="w-3.5 h-3.5 text-slate-900" />
           <span>{title}</span>
-          <span className="text-[10px] bg-purple-100 text-purple-700 px-1.5 py-0.2 rounded-full font-normal">
+          <span className="text-[10px] bg-slate-100 text-slate-800 border border-slate-200 px-1.5 py-0.5 rounded-md font-normal">
             {normalizedOutline.length} mục
           </span>
         </div>
@@ -216,7 +216,7 @@ export function OutlineEditor({
               type="button"
               onClick={handleInsertToc}
               title="Chèn toàn bộ cây Mục Lục vào vị trí con trỏ trong bài viết"
-              className="inline-flex items-center gap-1 text-[11px] font-medium bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200 px-2 py-1 rounded transition active:scale-95"
+              className="inline-flex items-center gap-1 text-[11px] font-medium bg-white text-slate-800 hover:bg-slate-100 border border-slate-300 px-2 py-1 rounded-md transition active:scale-95"
             >
               <FileText className="w-3 h-3" />
               <span>Chèn Mục Lục</span>
@@ -325,7 +325,7 @@ function OutlineItem({
     <div className="group/item text-xs select-none">
       <div
         className={cn(
-          "flex items-center gap-1.5 py-1.5 px-2 rounded-md transition-colors hover:bg-purple-50/60",
+          "flex items-center gap-1.5 py-1.5 px-2 rounded-md transition-colors hover:bg-slate-100",
           isTopLevel ? "font-semibold text-gray-900" : "text-gray-700 font-normal"
         )}
         style={{ paddingLeft: `${Math.max(6, depth * 12 + 6)}px` }}
@@ -354,7 +354,7 @@ function OutlineItem({
         <span
           className={cn(
             "font-mono text-[11px] shrink-0",
-            isTopLevel ? "text-purple-700 font-bold" : "text-gray-500"
+            isTopLevel ? "text-slate-900 font-bold" : "text-gray-500"
           )}
         >
           {currentNumber}.
@@ -372,7 +372,7 @@ function OutlineItem({
                 if (e.key === "Escape") handleCancelEdit();
               }}
               autoFocus
-              className="flex-1 bg-white border border-purple-400 rounded px-1.5 py-0.5 text-xs text-gray-900 outline-none focus:ring-1 focus:ring-purple-500"
+              className="flex-1 bg-white border border-slate-400 rounded px-1.5 py-0.5 text-xs text-gray-900 outline-none focus:ring-1 focus:ring-slate-500"
             />
             <button
               type="button"
@@ -396,7 +396,7 @@ function OutlineItem({
             onClick={() => onNavigate?.(node.title)}
             onDoubleClick={() => setIsEditing(true)}
             title="Nhấp để cuộn tới tiêu đề trong bài viết; Nhấp đúp để sửa"
-            className="flex-1 truncate cursor-pointer hover:text-purple-700 hover:underline transition"
+            className="flex-1 truncate cursor-pointer hover:text-slate-900 hover:underline transition"
           >
             {node.title}
           </span>
@@ -408,7 +408,7 @@ function OutlineItem({
             <button
               type="button"
               onClick={() => setIsEditing(true)}
-              className="p-1 text-gray-400 hover:text-purple-600 hover:bg-purple-100/50 rounded transition"
+              className="p-1 text-gray-400 hover:text-slate-900 hover:bg-slate-200 rounded transition"
               title="Đổi tên"
             >
               <Edit2 className="w-3 h-3" />
@@ -416,7 +416,7 @@ function OutlineItem({
             <button
               type="button"
               onClick={() => onAddChild(node.id)}
-              className="p-1 text-gray-400 hover:text-purple-600 hover:bg-purple-100/50 rounded transition"
+              className="p-1 text-gray-400 hover:text-slate-900 hover:bg-slate-200 rounded transition"
               title="Thêm mục con"
             >
               <Plus className="w-3 h-3" />

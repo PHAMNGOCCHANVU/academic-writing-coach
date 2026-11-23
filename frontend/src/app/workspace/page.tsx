@@ -831,23 +831,23 @@ function WorkspaceContent() {
             {/* Left Resize Handle */}
             <div
               onMouseDown={startResizingLeft}
-              className="absolute -right-1 top-0 bottom-0 w-2 cursor-col-resize hover:bg-purple-500/50 z-20 transition select-none"
+              className="absolute -right-1 top-0 bottom-0 w-2 cursor-col-resize hover:bg-slate-400 z-20 transition select-none"
               title="Kéo sang trái/phải để chỉnh độ rộng Cột Dàn ý"
             />
             <div className="p-2.5 flex items-center justify-between border-b border-gray-200 bg-white">
               <div className="flex space-x-1">
                 <button
                   onClick={() => setActiveTab("outline")}
-                  className={`text-xs px-2 py-1 rounded-md font-medium transition ${
-                    activeTab === "outline" ? "bg-purple-100 text-purple-700" : "text-gray-600 hover:bg-gray-100"
+                  className={`text-xs px-2.5 py-1 rounded-md font-medium transition ${
+                    activeTab === "outline" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
                   }`}
                 >
                   Mục lục Dàn ý
                 </button>
                 <button
                   onClick={() => setActiveTab("suggestions")}
-                  className={`text-xs px-2 py-1 rounded-md font-medium transition ${
-                    activeTab === "suggestions" ? "bg-purple-100 text-purple-700" : "text-gray-600 hover:bg-gray-100"
+                  className={`text-xs px-2.5 py-1 rounded-md font-medium transition ${
+                    activeTab === "suggestions" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
                   }`}
                 >
                   Gợi ý AI
@@ -857,7 +857,7 @@ function WorkspaceContent() {
                 <button
                   onClick={handleGenerateOutline}
                   disabled={generating}
-                  className="text-xs bg-purple-600 text-white px-2 py-1 rounded-md hover:bg-purple-700 transition shadow-xs font-medium flex items-center active:scale-95"
+                  className="text-xs bg-slate-900 text-white px-2.5 py-1 rounded-md hover:bg-slate-800 transition font-medium flex items-center active:scale-95"
                 >
                   {generating ? (
                     <>
@@ -882,15 +882,15 @@ function WorkspaceContent() {
           <div className="flex-1 overflow-y-auto p-3">
             {generating ? (
               <div className="py-16 text-center space-y-3">
-                <div className="w-8 h-8 border-3 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
-                <p className="text-xs font-semibold text-purple-700">AI Outline Agent đang xử lý...</p>
+                <div className="w-8 h-8 border-2 border-slate-900 border-t-transparent rounded-full animate-spin mx-auto"></div>
+                <p className="text-xs font-semibold text-slate-900">AI Outline Agent đang xử lý...</p>
                 <p className="text-[11px] text-gray-500 px-4">
                   Phân tích đề tài &quot;{project?.topic}&quot; và cấu trúc các chương theo chuẩn học thuật.
                 </p>
               </div>
             ) : activeTab === "outline" ? (
               outlineNodes.length === 0 ? (
-                <div className="text-center py-12 px-4 border border-dashed border-gray-300 rounded-xl bg-white/50">
+                <div className="text-center py-12 px-4 border border-dashed border-gray-300 rounded-md bg-white">
                   <div className="text-2xl mb-2">📑</div>
                   <h4 className="text-xs font-bold text-gray-800 mb-1">Chưa có Dàn ý</h4>
                   <p className="text-[11px] text-gray-500 mb-4">
@@ -898,7 +898,7 @@ function WorkspaceContent() {
                   </p>
                   <button
                     onClick={handleGenerateOutline}
-                    className="w-full bg-purple-600 hover:bg-purple-700 text-white text-xs font-medium py-2 rounded-lg transition shadow-sm"
+                    className="w-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium py-2 rounded-md transition"
                   >
                     ✨ Tạo Dàn Ý bằng AI
                   </button>
@@ -906,14 +906,14 @@ function WorkspaceContent() {
               ) : (
                 <div className="space-y-2">
                   <div className="text-[11px] text-gray-500 font-semibold uppercase px-1 tracking-wider mb-2 flex items-center justify-between">
-                    <div className="flex items-center gap-1 bg-gray-100 p-0.5 rounded-lg text-[10.5px]">
+                    <div className="flex items-center gap-1 bg-gray-100 p-0.5 rounded-md text-[10.5px]">
                       <button
                         type="button"
                         onClick={() => setTocViewMode("live_toc")}
                         className={cn(
                           "px-2 py-0.5 rounded-md transition font-medium",
                           tocViewMode === "live_toc"
-                            ? "bg-white text-purple-700 shadow-2xs font-semibold"
+                            ? "bg-white text-slate-900 border border-slate-200 font-semibold"
                             : "text-gray-500 hover:text-gray-900"
                         )}
                       >
@@ -925,14 +925,14 @@ function WorkspaceContent() {
                         className={cn(
                           "px-2 py-0.5 rounded-md transition font-medium",
                           tocViewMode === "outline_editor"
-                            ? "bg-white text-purple-700 shadow-2xs font-semibold"
+                            ? "bg-white text-slate-900 border border-slate-200 font-semibold"
                             : "text-gray-500 hover:text-gray-900"
                         )}
                       >
                         Dàn ý AI
                       </button>
                     </div>
-                    <span className="text-purple-600 font-normal lowercase">
+                    <span className="text-slate-600 font-normal lowercase">
                       {tocViewMode === "live_toc" ? `${liveHeadings.length} mục` : `${outlineNodes.length} chương`}
                     </span>
                   </div>
@@ -1000,7 +1000,7 @@ function WorkspaceContent() {
                         ).map((kw: string, i: number) => (
                           <span
                             key={i}
-                            className="bg-purple-50 text-purple-700 border border-purple-100 text-[11px] px-2 py-0.5 rounded-full"
+                            className="bg-slate-100 text-slate-700 border border-slate-200 text-[11px] px-2 py-0.5 rounded-md"
                           >
                             {String(kw)}
                           </span>
@@ -1008,17 +1008,17 @@ function WorkspaceContent() {
                       </div>
                     </div>
 
-                    <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm">
-                      <div className="text-xs font-bold text-gray-800 mb-1 flex items-center">
+                    <div className="bg-white p-3 rounded-md border border-slate-200">
+                      <div className="text-xs font-bold text-slate-800 mb-1 flex items-center">
                         <span className="mr-1.5">💡</span> Hướng dẫn viết bài
                       </div>
-                      <p className="text-xs text-gray-600 leading-relaxed">
+                      <p className="text-xs text-slate-600 leading-relaxed">
                         {String(outline.suggestions.writing_guidelines || "Chưa có hướng dẫn.")}
                       </p>
                     </div>
                   </>
                 ) : (
-                  <div className="text-center py-8 text-xs text-gray-500">
+                  <div className="text-center py-8 text-xs text-slate-500">
                     Hãy sinh dàn ý AI để nhận các gợi ý phương pháp & từ khóa học thuật.
                   </div>
                 )}
@@ -1027,16 +1027,16 @@ function WorkspaceContent() {
           </div>
 
           {/* Project Details Footer */}
-          <div className="p-3 border-t border-gray-200 bg-white text-xs text-gray-600">
+          <div className="p-3 border-t border-slate-200 bg-white text-xs text-slate-600">
             <div className="flex justify-between items-center mb-1">
-              <span className="text-gray-400">Loại văn bản:</span>
-              <span className="font-semibold text-gray-800 capitalize">
+              <span className="text-slate-400">Loại văn bản:</span>
+              <span className="font-semibold text-slate-800 capitalize">
                 {project?.document_type?.replace("_", " ")}
               </span>
             </div>
             <div className="flex justify-between items-center mb-1">
-              <span className="text-gray-400">Chuẩn trích dẫn:</span>
-              <span className="font-semibold text-purple-700 uppercase">
+              <span className="text-slate-400">Chuẩn trích dẫn:</span>
+              <span className="font-semibold text-slate-900 uppercase">
                 {project?.citation_style}
               </span>
             </div>
@@ -1102,19 +1102,19 @@ function WorkspaceContent() {
               <span className="text-gray-300">•</span>
               <span>~{pageEstimate} trang A4</span>
               <span className="text-gray-300">•</span>
-              <span className="text-purple-700 font-medium">Chuẩn {project?.citation_style?.toUpperCase()}</span>
+              <span className="text-slate-800 font-medium">Chuẩn {project?.citation_style?.toUpperCase()}</span>
             </div>
 
             <div className="flex items-center gap-2">
               <Link
                 href="/user/profile?tab=ai-log"
                 target="_blank"
-                className="flex items-center gap-1 px-2 py-0.5 rounded hover:bg-purple-100 text-purple-700 font-medium transition cursor-pointer"
+                className="flex items-center gap-1 px-2 py-0.5 rounded-md hover:bg-slate-100 text-slate-700 font-medium transition cursor-pointer"
                 title="Mở Nhật ký sử dụng AI trong trang Quản lý tài khoản"
               >
-                <Terminal className="w-3 h-3 text-purple-600" />
+                <Terminal className="w-3 h-3 text-slate-700" />
                 <span>Nhật ký AI</span>
-                <ExternalLink className="w-2.5 h-2.5 text-purple-400" />
+                <ExternalLink className="w-2.5 h-2.5 text-slate-400" />
               </Link>
             </div>
           </div>
@@ -1126,7 +1126,7 @@ function WorkspaceContent() {
             <button
               type="button"
               onClick={() => setIsRightCollapsed(false)}
-              className="p-1.5 text-gray-500 hover:text-purple-600 hover:bg-purple-50 rounded-md transition"
+              className="p-1.5 text-gray-500 hover:text-slate-900 hover:bg-slate-100 rounded-md transition"
               title="Mở rộng Tài liệu & AI Assistant (Cột Phải)"
             >
               <PanelRightOpen className="w-4 h-4" />
@@ -1143,7 +1143,7 @@ function WorkspaceContent() {
             {/* Right Resize Handle */}
             <div
               onMouseDown={startResizingRight}
-              className="absolute -left-1 top-0 bottom-0 w-2 cursor-col-resize hover:bg-purple-500/50 z-20 transition select-none"
+              className="absolute -left-1 top-0 bottom-0 w-2 cursor-col-resize hover:bg-slate-400 z-20 transition select-none"
               title="Kéo sang trái/phải để chỉnh độ rộng Cột Tài liệu"
             />
             <div className="flex shrink-0 border-b border-gray-200 bg-white p-2 items-center">
@@ -1151,7 +1151,7 @@ function WorkspaceContent() {
                 type="button"
                 onClick={() => setRightPanelTab("literature")}
                 className={`flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition ${
-                  rightPanelTab === "literature" ? "bg-purple-100 text-purple-700" : "text-gray-600 hover:bg-gray-100"
+                  rightPanelTab === "literature" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
                 }`}
               >
                 Tài liệu ({selectedPapers.length})
@@ -1160,7 +1160,7 @@ function WorkspaceContent() {
                 type="button"
                 onClick={() => setRightPanelTab("assistant")}
                 className={`flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition ${
-                  rightPanelTab === "assistant" ? "bg-purple-100 text-purple-700" : "text-gray-600 hover:bg-gray-100"
+                  rightPanelTab === "assistant" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
                 }`}
               >
                 AI Assistant
@@ -1183,8 +1183,8 @@ function WorkspaceContent() {
                   <button
                     type="button"
                     onClick={() => setLiteratureSubTab("search")}
-                    className={`flex-1 py-1.5 px-2 rounded font-medium flex items-center justify-center gap-1.5 transition ${
-                      literatureSubTab === "search" ? "bg-white text-purple-700 shadow-2xs" : "text-gray-600 hover:bg-gray-200/60"
+                    className={`flex-1 py-1.5 px-2 rounded-md font-medium flex items-center justify-center gap-1.5 transition ${
+                      literatureSubTab === "search" ? "bg-white text-slate-900 border border-slate-200 font-semibold" : "text-slate-600 hover:bg-slate-200/60"
                     }`}
                   >
                     <Search className="w-3.5 h-3.5" />
@@ -1193,8 +1193,8 @@ function WorkspaceContent() {
                   <button
                     type="button"
                     onClick={() => setLiteratureSubTab("saved")}
-                    className={`flex-1 py-1.5 px-2 rounded font-medium flex items-center justify-center gap-1.5 transition ${
-                      literatureSubTab === "saved" ? "bg-white text-purple-700 shadow-2xs" : "text-gray-600 hover:bg-gray-200/60"
+                    className={`flex-1 py-1.5 px-2 rounded-md font-medium flex items-center justify-center gap-1.5 transition ${
+                      literatureSubTab === "saved" ? "bg-white text-slate-900 border border-slate-200 font-semibold" : "text-slate-600 hover:bg-slate-200/60"
                     }`}
                   >
                     <BookOpen className="w-3.5 h-3.5" />
@@ -1231,16 +1231,16 @@ function WorkspaceContent() {
                     ) : null}
 
                     {expandedQueries && expandedQueries.length > 0 ? (
-                      <div className="mx-3 mt-2 rounded-xl border border-purple-100 bg-purple-50/60 p-2.5 text-xs">
-                        <div className="font-semibold text-purple-900 mb-1.5 flex items-center gap-1.5">
-                          <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+                      <div className="mx-3 mt-2 rounded-md border border-slate-200 bg-slate-50 p-2.5 text-xs">
+                        <div className="font-semibold text-slate-900 mb-1.5 flex items-center gap-1.5">
+                          <Sparkles className="w-3.5 h-3.5 text-slate-800" />
                           <span>Từ khóa học thuật đã mở rộng:</span>
                         </div>
                         <div className="flex flex-wrap gap-1.5">
                           {expandedQueries.map((eq, idx) => (
                             <span
                               key={idx}
-                              className="bg-white border border-purple-200 text-purple-700 px-2.5 py-0.5 rounded-full text-[11px] font-medium shadow-2xs"
+                              className="bg-white border border-slate-200 text-slate-800 px-2 py-0.5 rounded-md text-[11px] font-medium"
                             >
                               {eq}
                             </span>
@@ -1250,7 +1250,7 @@ function WorkspaceContent() {
                     ) : null}
 
                     {literatureError ? (
-                      <div className="m-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                      <div className="m-3 rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-700">
                         {literatureError}
                       </div>
                     ) : null}
@@ -1267,8 +1267,8 @@ function WorkspaceContent() {
 
                     {selectedPaper ? (
                       <div className="space-y-3 border-t border-gray-200 bg-white p-3">
-                        <div className="rounded-lg border border-purple-200 bg-purple-50 p-3">
-                          <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-purple-700">
+                        <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
+                          <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-700">
                             Tài liệu đang xem
                           </div>
                           <h4 className="text-sm font-semibold text-gray-900">{selectedPaper.title}</h4>
@@ -1282,7 +1282,7 @@ function WorkspaceContent() {
                               type="button"
                               onClick={() => handleSummarizePaper(selectedPaper)}
                               disabled={summaryLoadingPaperId === selectedPaper.id}
-                              className="rounded-md bg-purple-600 px-2.5 py-1.5 text-[11px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-70"
+                              className="rounded-md bg-slate-900 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-70"
                             >
                               {summaryLoadingPaperId === selectedPaper.id ? "Đang tóm tắt..." : "Tóm tắt tiếng Việt"}
                             </button>
@@ -1321,7 +1321,7 @@ function WorkspaceContent() {
                         <button
                           type="button"
                           onClick={handleInsertFullBibliography}
-                          className="text-[11px] text-purple-700 hover:underline font-semibold flex items-center gap-1"
+                          className="text-[11px] text-slate-900 hover:underline font-semibold flex items-center gap-1"
                           title="Chèn toàn bộ danh mục tài liệu tham khảo theo đúng chuẩn của đề tài"
                         >
                           📋 Chèn mục lục
@@ -1330,7 +1330,7 @@ function WorkspaceContent() {
                     </div>
 
                     {selectedPapers.length === 0 ? (
-                      <div className="text-center py-12 px-4 border border-dashed border-gray-300 rounded-xl bg-white/50">
+                      <div className="text-center py-12 px-4 border border-dashed border-gray-300 rounded-md bg-white">
                         <BookOpen className="w-8 h-8 text-gray-300 mx-auto mb-2" />
                         <h4 className="text-xs font-bold text-gray-800 mb-1">Chưa có tài liệu được chọn</h4>
                         <p className="text-[11px] text-gray-500 mb-3">
@@ -1339,7 +1339,7 @@ function WorkspaceContent() {
                         <button
                           type="button"
                           onClick={() => setLiteratureSubTab("search")}
-                          className="bg-purple-600 hover:bg-purple-700 text-white text-xs font-medium py-1.5 px-3 rounded-md transition shadow-sm"
+                          className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium py-1.5 px-3 rounded-md transition"
                         >
                           🔍 Đi tới tìm kiếm
                         </button>
@@ -1349,7 +1349,7 @@ function WorkspaceContent() {
                         {selectedPapers.map((sp, idx) => {
                           const p = sp.paper;
                           return (
-                            <div key={sp.id} className="bg-white border border-gray-200 rounded-lg p-3 shadow-2xs space-y-2">
+                            <div key={sp.id} className="bg-white border border-gray-200 rounded-md p-3 space-y-2">
                               <div className="flex items-start justify-between gap-2">
                                 <h4 className="text-xs font-semibold text-gray-900 leading-snug">
                                   {p?.title || "Tài liệu nghiên cứu"}
@@ -1370,7 +1370,7 @@ function WorkspaceContent() {
                               </p>
 
                               {sp.citation_formatted ? (
-                                <div className="bg-purple-50/70 border border-purple-100 rounded p-2 text-[11px] text-purple-900 font-serif leading-relaxed">
+                                <div className="bg-slate-50 border border-slate-200 rounded-md p-2 text-[11px] text-slate-800 font-serif leading-relaxed">
                                   {sp.citation_formatted}
                                 </div>
                               ) : null}
@@ -1381,10 +1381,10 @@ function WorkspaceContent() {
                                     href={p.url || `https://doi.org/${p.doi}`}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="text-purple-600 hover:underline inline-flex items-center gap-1 truncate max-w-full font-sans"
+                                    className="text-slate-800 hover:underline inline-flex items-center gap-1 truncate max-w-full font-sans"
                                     title={p.doi || p.url || "Link gốc"}
                                   >
-                                    <ExternalLink className="w-3 h-3 shrink-0 text-purple-500" />
+                                    <ExternalLink className="w-3 h-3 shrink-0 text-slate-500" />
                                     <span className="truncate">{p.doi ? `DOI: ${p.doi}` : "Xem bài báo gốc"}</span>
                                   </a>
                                 </div>
@@ -1394,7 +1394,7 @@ function WorkspaceContent() {
                                 <button
                                   type="button"
                                   onClick={() => p && handleInsertInTextCitation(p, idx + 1)}
-                                  className="h-8 px-2 rounded-md font-medium text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 transition flex items-center justify-center text-center truncate whitespace-nowrap shadow-2xs active:scale-98"
+                                  className="h-8 px-2 rounded-md font-medium text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition flex items-center justify-center text-center truncate whitespace-nowrap active:scale-98"
                                   title="Chèn mã trích dẫn nội văn vào vị trí con trỏ (ví dụ [1] hoặc (Author, Year))"
                                 >
                                   + Trích dẫn trong bài
@@ -1498,10 +1498,10 @@ function WorkspaceContent() {
       {/* Modal Báo Cáo Kiểm Tra Trích Dẫn (Tuần 3) */}
       {isCitationModalOpen && citationResult ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden border border-gray-200 animate-in fade-in zoom-in-95 duration-150">
-            <div className="p-4 border-b border-gray-200 flex items-center justify-between bg-purple-50/50">
+          <div className="bg-white rounded-md shadow-xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
+            <div className="p-4 border-b border-gray-200 flex items-center justify-between bg-slate-50">
               <div className="flex items-center gap-2">
-                <ShieldAlert className="w-5 h-5 text-purple-600" />
+                <ShieldAlert className="w-5 h-5 text-slate-900" />
                 <h3 className="font-bold text-gray-900 text-sm">
                   Báo Cáo Kiểm Tra Trích Dẫn Toàn Bài (Citation Agent)
                 </h3>
@@ -1517,19 +1517,19 @@ function WorkspaceContent() {
 
             <div className="p-4 overflow-y-auto space-y-4 text-xs">
               <div className="grid grid-cols-4 gap-2">
-                <div className="bg-gray-50 p-2.5 rounded-lg border border-gray-200 text-center">
+                <div className="bg-gray-50 p-2.5 rounded-md border border-gray-200 text-center">
                   <div className="text-base font-bold text-gray-800">{citationResult.total_issues}</div>
                   <div className="text-[10px] text-gray-500">Tổng điểm lưu ý</div>
                 </div>
-                <div className="bg-amber-50 p-2.5 rounded-lg border border-amber-200 text-center">
+                <div className="bg-amber-50 p-2.5 rounded-md border border-amber-200 text-center">
                   <div className="text-base font-bold text-amber-700">{citationResult.missing_claims.length}</div>
                   <div className="text-[10px] text-amber-600">Câu thiếu nguồn</div>
                 </div>
-                <div className="bg-emerald-50 p-2.5 rounded-lg border border-emerald-200 text-center">
+                <div className="bg-emerald-50 p-2.5 rounded-md border border-emerald-200 text-center">
                   <div className="text-base font-bold text-emerald-700">{citationResult.verified_count}</div>
                   <div className="text-[10px] text-emerald-600">Trích dẫn đã khớp</div>
                 </div>
-                <div className="bg-blue-50 p-2.5 rounded-lg border border-blue-200 text-center">
+                <div className="bg-blue-50 p-2.5 rounded-md border border-blue-200 text-center">
                   <div className="text-base font-bold text-blue-700">{citationResult.uncited_papers?.length || 0}</div>
                   <div className="text-[10px] text-blue-600">Chưa dùng trong bài</div>
                 </div>
@@ -1543,7 +1543,7 @@ function WorkspaceContent() {
                   </div>
                   <div className="space-y-2">
                     {citationResult.missing_claims.map((claim, idx) => (
-                      <div key={idx} className="bg-amber-50/50 border border-amber-200 rounded-lg p-3 space-y-1.5">
+                      <div key={idx} className="bg-amber-50/50 border border-amber-200 rounded-md p-3 space-y-1.5">
                         <div className="text-gray-800 font-medium italic">
                           &quot;{claim.sentence}&quot;
                         </div>
@@ -1556,8 +1556,8 @@ function WorkspaceContent() {
 
                         {/* Gợi ý bài báo phù hợp trong đề tài */}
                         {claim.recommended_paper_title ? (
-                          <div className="bg-purple-50 border border-purple-200 rounded p-2 flex items-center justify-between gap-2 mt-1">
-                            <div className="text-[11px] text-purple-900 truncate">
+                          <div className="bg-slate-50 border border-slate-200 rounded-md p-2 flex items-center justify-between gap-2 mt-1">
+                            <div className="text-[11px] text-slate-900 truncate">
                               💡 <strong>Gợi ý từ đề tài:</strong> {claim.recommended_paper_title}
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0">
@@ -1566,7 +1566,7 @@ function WorkspaceContent() {
                                   <button
                                     type="button"
                                     onClick={() => handleInsertSnippetFromModal(claim.in_text_suggestion!)}
-                                    className="bg-white border border-purple-300 hover:bg-purple-100 text-purple-700 px-2 py-0.5 rounded text-[10px] font-medium transition cursor-pointer"
+                                    className="bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 px-2 py-0.5 rounded text-[10px] font-medium transition cursor-pointer"
                                     title="Chèn mã trích dẫn này vào văn bản tại vị trí con trỏ"
                                   >
                                     Chèn tại con trỏ
@@ -1588,7 +1588,7 @@ function WorkspaceContent() {
                                         reason: claim.reason,
                                       });
                                     }}
-                                    className="bg-purple-600 hover:bg-purple-700 text-white px-2.5 py-0.5 rounded text-[10px] font-medium transition cursor-pointer"
+                                    className="bg-slate-900 hover:bg-slate-800 text-white px-2.5 py-0.5 rounded text-[10px] font-medium transition cursor-pointer"
                                     title="Tự động thay thế câu này trong Tiptap Editor với mã trích dẫn được gợi ý"
                                   >
                                     Chấp nhận gợi ý AI
@@ -1603,7 +1603,7 @@ function WorkspaceContent() {
                   </div>
                 </div>
               ) : (
-                <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-emerald-800 text-center">
+                <div className="bg-emerald-50 border border-emerald-200 rounded-md p-3 text-emerald-800 text-center">
                   ✓ Không phát hiện câu khẳng định hoặc số liệu định lượng nào thiếu nguồn!
                 </div>
               )}
@@ -1645,13 +1645,13 @@ function WorkspaceContent() {
                 <div className="space-y-2">
                   <div className="font-semibold text-gray-900 text-xs">Gợi ý thay thế từ AI:</div>
                   {citationResult.suggestions.map((suggestion, index) => (
-                    <div key={`${suggestion.original_text}-${index}`} className="rounded-lg border border-purple-200 bg-purple-50/60 p-3 text-[11px]">
+                    <div key={`${suggestion.original_text}-${index}`} className="rounded-md border border-slate-200 bg-slate-50 p-3 text-[11px]">
                       <p className="text-gray-700">{suggestion.reason}</p>
                       {suggestion.suggested_text ? (
                         <button
                           type="button"
                           onClick={() => handleAcceptCitationSuggestion(suggestion)}
-                          className="mt-2 rounded-md bg-purple-600 px-2.5 py-1.5 font-semibold text-white hover:bg-purple-700"
+                          className="mt-2 rounded-md bg-slate-900 px-2.5 py-1.5 font-semibold text-white hover:bg-slate-800"
                         >
                           Chấp nhận gợi ý AI
                         </button>
@@ -1707,7 +1707,7 @@ function WorkspaceContent() {
               <button
                 type="button"
                 onClick={() => setIsCitationModalOpen(false)}
-                className="bg-purple-600 hover:bg-purple-700 text-white text-xs font-medium px-4 py-2 rounded-lg transition"
+                className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium px-4 py-2 rounded-md transition"
               >
                 Đã hiểu & Tiếp tục viết bài
               </button>
@@ -1733,7 +1733,7 @@ export default function WorkspacePage() {
     <Suspense
       fallback={
         <div className="h-screen flex items-center justify-center bg-gray-50">
-          <div className="w-10 h-10 border-4 border-purple-600 border-t-transparent rounded-full animate-spin"></div>
+          <div className="w-10 h-10 border-2 border-slate-900 border-t-transparent rounded-full animate-spin"></div>
         </div>
       }
     >

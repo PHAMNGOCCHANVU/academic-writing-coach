@@ -112,7 +112,7 @@ export function AIUseLog({ projectId, refreshTrigger, isDockMode = false }: AIUs
             <span className="bg-white border border-gray-200 text-gray-700 px-2 py-0.5 rounded text-[11px]">
               Tác vụ: <strong>{logs.length}</strong>
             </span>
-            <span className="bg-purple-50 border border-purple-200 text-purple-700 px-2 py-0.5 rounded text-[11px] font-mono">
+            <span className="bg-slate-100 border border-slate-200 text-slate-800 px-2 py-0.5 rounded text-[11px] font-mono">
               Tokens: <strong>{totalTokens.toLocaleString('vi-VN')}</strong>
             </span>
             <span className="bg-amber-50 border border-amber-200 text-amber-800 px-2 py-0.5 rounded text-[11px] font-mono font-semibold">
@@ -125,7 +125,7 @@ export function AIUseLog({ projectId, refreshTrigger, isDockMode = false }: AIUs
               type="button"
               onClick={handleRefresh}
               disabled={loading}
-              className="text-[11px] text-gray-600 hover:text-purple-600 bg-white border border-gray-200 hover:border-purple-200 px-2 py-0.5 rounded transition flex items-center gap-1 shadow-2xs"
+              className="text-[11px] text-gray-600 hover:text-slate-900 bg-white border border-gray-200 hover:border-slate-300 px-2 py-0.5 rounded transition flex items-center gap-1 shadow-2xs"
             >
               <span className={loading ? 'animate-spin' : ''}>🔄</span> Làm mới
             </button>
@@ -159,13 +159,13 @@ export function AIUseLog({ projectId, refreshTrigger, isDockMode = false }: AIUs
                 </tr>
               ) : (
                 logs.map((log) => (
-                  <tr key={log.id} className="hover:bg-purple-50/30 transition">
+                  <tr key={log.id} className="hover:bg-slate-50 transition">
                     <td className="px-3 py-2 text-gray-500 font-mono text-[11px] whitespace-nowrap">
                       {formatTime(log.created_at)}
                     </td>
                     <td className="px-3 py-2 font-medium text-gray-900">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-purple-600">✨</span>
+                        <span className="text-slate-700">✨</span>
                         <span>{AGENT_NAME_MAP[log.agent_name] || log.agent_name}</span>
                       </div>
                     </td>
@@ -207,12 +207,12 @@ export function AIUseLog({ projectId, refreshTrigger, isDockMode = false }: AIUs
             type="button"
             onClick={handleRefresh}
             disabled={loading}
-            className="text-xs text-gray-500 hover:text-purple-600 bg-gray-50 hover:bg-purple-50 border border-gray-200 px-2.5 py-1 rounded-lg transition flex items-center gap-1"
+            className="text-xs text-gray-500 hover:text-slate-900 bg-gray-50 hover:bg-slate-100 border border-gray-200 px-2.5 py-1 rounded-md transition flex items-center gap-1"
             title="Tải lại dữ liệu"
           >
             <span className={loading ? 'animate-spin' : ''}>🔄</span> Làm mới
           </button>
-          <span className="text-xs bg-purple-50 text-purple-700 px-2.5 py-1 rounded-full font-semibold border border-purple-100">
+          <span className="text-xs bg-slate-100 text-slate-800 px-2.5 py-1 rounded-md font-semibold border border-slate-200">
             Minh bạch học thuật
           </span>
         </div>
@@ -220,19 +220,19 @@ export function AIUseLog({ projectId, refreshTrigger, isDockMode = false }: AIUs
 
       {/* Summary Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
-        <div className="bg-slate-50 border border-slate-100 rounded-lg p-3">
+        <div className="bg-slate-50 border border-slate-200 rounded-md p-3">
           <div className="text-[11px] text-gray-500 font-medium">Tổng tác vụ AI đã gọi</div>
           <div className="text-lg font-bold text-gray-900 mt-0.5">
             {logs.length} <span className="text-xs font-normal text-gray-500">lần</span>
           </div>
         </div>
-        <div className="bg-purple-50/60 border border-purple-100 rounded-lg p-3">
-          <div className="text-[11px] text-purple-700 font-medium">Tổng Tokens xử lý</div>
-          <div className="text-lg font-bold text-purple-900 mt-0.5 font-mono">
-            {totalTokens.toLocaleString('vi-VN')} <span className="text-xs font-normal text-purple-600">tokens</span>
+        <div className="bg-slate-100 border border-slate-200 rounded-md p-3">
+          <div className="text-[11px] text-slate-700 font-medium">Tổng Tokens xử lý</div>
+          <div className="text-lg font-bold text-slate-900 mt-0.5 font-mono">
+            {totalTokens.toLocaleString('vi-VN')} <span className="text-xs font-normal text-slate-600">tokens</span>
           </div>
         </div>
-        <div className="bg-amber-50/60 border border-amber-100 rounded-lg p-3">
+        <div className="bg-amber-50/60 border border-amber-100 rounded-md p-3">
           <div className="text-[11px] text-amber-800 font-medium">Tổng Credits đã dùng</div>
           <div className="text-lg font-bold text-amber-900 mt-0.5 font-mono">
             -{totalCredits} <span className="text-xs font-normal text-amber-700">credits</span>
@@ -241,7 +241,7 @@ export function AIUseLog({ projectId, refreshTrigger, isDockMode = false }: AIUs
       </div>
 
       {/* Logs Table */}
-      <div className="overflow-x-auto rounded-lg border border-gray-100">
+      <div className="overflow-x-auto rounded-md border border-gray-100">
         <table className="w-full border-collapse text-left text-xs">
           <thead>
             <tr className="bg-gray-50/80 text-gray-600 font-semibold border-b border-gray-200">
@@ -273,7 +273,7 @@ export function AIUseLog({ projectId, refreshTrigger, isDockMode = false }: AIUs
                   </td>
                   <td className="p-3 font-medium text-gray-900">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-purple-600">✨</span>
+                      <span className="text-slate-700">✨</span>
                       <span>{AGENT_NAME_MAP[log.agent_name] || log.agent_name}</span>
                     </div>
                   </td>

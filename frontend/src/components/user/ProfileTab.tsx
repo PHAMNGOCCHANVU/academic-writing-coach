@@ -63,7 +63,7 @@ export function ProfileTab({ user, onUserUpdated }: ProfileTabProps) {
     : "Gần đây";
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-200/80 shadow-2xs p-6 md:p-8 space-y-8">
+    <div className="bg-white rounded-md border border-slate-200 p-6 md:p-8 space-y-8">
       {/* Header Profile Summary */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-6 border-b border-gray-100 gap-4">
         <div className="flex items-center gap-4">
@@ -73,14 +73,14 @@ export function ProfileTab({ user, onUserUpdated }: ProfileTabProps) {
               <img
                 src={user.avatar_url}
                 alt={user.display_name || "User Avatar"}
-                className="w-20 h-20 rounded-full object-cover border-4 border-purple-100 shadow-sm"
+                className="w-20 h-20 rounded-full object-cover border-2 border-slate-200"
               />
             ) : (
-              <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-purple-600 to-indigo-500 text-white flex items-center justify-center font-bold text-2xl border-4 border-purple-100 shadow-sm">
+              <div className="w-20 h-20 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-2xl border-2 border-slate-200">
                 {getInitials(user.display_name || user.name)}
               </div>
             )}
-            <div className="absolute -bottom-1 -right-1 bg-emerald-500 rounded-full p-1 text-white shadow-xs border-2 border-white" title="Tài khoản đã xác thực">
+            <div className="absolute -bottom-1 -right-1 bg-emerald-500 rounded-full p-1 text-white border-2 border-white" title="Tài khoản đã xác thực">
               <CheckCircle2 className="w-3.5 h-3.5" />
             </div>
           </div>
@@ -92,7 +92,7 @@ export function ProfileTab({ user, onUserUpdated }: ProfileTabProps) {
             <div className="flex items-center gap-2 mt-1.5 text-xs text-gray-400">
               <span>Tham gia từ {formattedDate}</span>
               <span>•</span>
-              <span className="font-semibold text-purple-600 bg-purple-50 px-2 py-0.5 rounded-full border border-purple-200">
+              <span className="font-semibold text-slate-800 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
                 {user.credit_balance || user.credits || 0} Credits
               </span>
             </div>
@@ -121,7 +121,7 @@ export function ProfileTab({ user, onUserUpdated }: ProfileTabProps) {
                 value={formData.display_name}
                 onChange={handleChange}
                 placeholder="Nguyễn Văn A"
-                className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-gray-200 focus:outline-hidden focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 transition"
+                className="w-full text-sm px-3.5 py-2.5 rounded-md border border-slate-200 focus:outline-hidden focus:ring-1 focus:ring-slate-500 focus:border-slate-500 transition"
               />
             </div>
 
@@ -135,7 +135,7 @@ export function ProfileTab({ user, onUserUpdated }: ProfileTabProps) {
                 type="email"
                 value={user.email}
                 disabled
-                className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-gray-500 cursor-not-allowed"
+                className="w-full text-sm px-3.5 py-2.5 rounded-md border border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed"
               />
             </div>
 
@@ -151,7 +151,7 @@ export function ProfileTab({ user, onUserUpdated }: ProfileTabProps) {
                 value={formData.phone}
                 onChange={handleChange}
                 placeholder="0912 345 678"
-                className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-gray-200 focus:outline-hidden focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 transition"
+                className="w-full text-sm px-3.5 py-2.5 rounded-md border border-slate-200 focus:outline-hidden focus:ring-1 focus:ring-slate-500 focus:border-slate-500 transition"
               />
             </div>
 
@@ -167,7 +167,7 @@ export function ProfileTab({ user, onUserUpdated }: ProfileTabProps) {
                 value={formData.student_id}
                 onChange={handleChange}
                 placeholder="VD: 20210001"
-                className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-gray-200 focus:outline-hidden focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 transition"
+                className="w-full text-sm px-3.5 py-2.5 rounded-md border border-slate-200 focus:outline-hidden focus:ring-1 focus:ring-slate-500 focus:border-slate-500 transition"
               />
             </div>
           </div>
@@ -193,7 +193,7 @@ export function ProfileTab({ user, onUserUpdated }: ProfileTabProps) {
                 value={formData.university}
                 onChange={handleChange}
                 placeholder="VD: ĐH Bách Khoa, ĐH Kinh tế Quốc dân..."
-                className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-gray-200 focus:outline-hidden focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 transition"
+                className="w-full text-sm px-3.5 py-2.5 rounded-md border border-slate-200 focus:outline-hidden focus:ring-1 focus:ring-slate-500 focus:border-slate-500 transition"
               />
             </div>
 
@@ -209,7 +209,7 @@ export function ProfileTab({ user, onUserUpdated }: ProfileTabProps) {
                 value={formData.faculty}
                 onChange={handleChange}
                 placeholder="VD: Khoa Công nghệ Thông tin..."
-                className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-gray-200 focus:outline-hidden focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 transition"
+                className="w-full text-sm px-3.5 py-2.5 rounded-md border border-slate-200 focus:outline-hidden focus:ring-1 focus:ring-slate-500 focus:border-slate-500 transition"
               />
             </div>
           </div>
@@ -227,7 +227,7 @@ export function ProfileTab({ user, onUserUpdated }: ProfileTabProps) {
             value={formData.bio}
             onChange={handleChange}
             placeholder="Chia sẻ ngắn gọn về lĩnh vực nghiên cứu, mục tiêu luận văn hoặc phong cách viết học thuật của bạn..."
-            className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-gray-200 focus:outline-hidden focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 transition"
+            className="w-full text-sm px-3.5 py-2.5 rounded-md border border-slate-200 focus:outline-hidden focus:ring-1 focus:ring-slate-500 focus:border-slate-500 transition"
           />
         </div>
 
@@ -236,7 +236,7 @@ export function ProfileTab({ user, onUserUpdated }: ProfileTabProps) {
           <button
             type="submit"
             disabled={saving}
-            className="bg-purple-600 hover:bg-purple-700 active:scale-98 text-white px-6 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm hover:shadow-md flex items-center gap-2 disabled:opacity-60 cursor-pointer"
+            className="bg-slate-900 hover:bg-slate-800 active:scale-98 text-white px-6 py-2.5 rounded-md text-sm font-semibold transition flex items-center gap-2 disabled:opacity-60 cursor-pointer"
           >
             {saving ? (
               <>

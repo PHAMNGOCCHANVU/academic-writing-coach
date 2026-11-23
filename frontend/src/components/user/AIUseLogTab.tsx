@@ -23,7 +23,7 @@ const AGENT_BADGES: Record<string, { label: string; color: string; border: strin
   OutlineAgent: { label: "Dàn Ý (Outline)", color: "bg-blue-50 text-blue-700", border: "border-blue-200" },
   LiteratureAgent: { label: "Tài Liệu (Literature)", color: "bg-emerald-50 text-emerald-700", border: "border-emerald-200" },
   CitationAgent: { label: "Trích Dẫn (Citation)", color: "bg-amber-50 text-amber-700", border: "border-amber-200" },
-  WritingAssistant: { label: "Soạn Thảo (Writing)", color: "bg-purple-50 text-purple-700", border: "border-purple-200" },
+  WritingAssistant: { label: "Soạn Thảo (Writing)", color: "bg-slate-100 text-slate-800", border: "border-slate-200" },
 };
 
 function formatSummaryText(val: unknown, fallback = ""): string {
@@ -112,8 +112,8 @@ export function AIUseLogTab() {
     <div className="space-y-6">
       {/* Metric Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white rounded-2xl border border-gray-200/80 shadow-2xs p-5 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+        <div className="bg-white rounded-md border border-slate-200 p-5 flex items-center gap-4">
+          <div className="w-12 h-12 rounded-md bg-slate-100 text-slate-800 flex items-center justify-center shrink-0">
             <Activity className="w-6 h-6" />
           </div>
           <div>
@@ -181,8 +181,8 @@ export function AIUseLogTab() {
                   className={cn(
                     "text-xs px-2.5 py-1 rounded-md font-medium transition cursor-pointer",
                     selectedAgent === opt.id
-                      ? "bg-purple-600 text-white shadow-2xs"
-                      : "text-gray-600 hover:text-gray-900 hover:bg-gray-100"
+                      ? "bg-slate-900 text-white"
+                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
                   )}
                 >
                   {opt.label}
@@ -199,15 +199,15 @@ export function AIUseLogTab() {
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Tìm kiếm nội dung tóm tắt..."
-                className="w-full text-xs pl-8 pr-3 py-1.5 rounded-lg border border-gray-200 focus:outline-hidden focus:ring-1 focus:ring-purple-500 bg-white"
+                className="w-full text-xs pl-8 pr-3 py-1.5 rounded-md border border-slate-200 focus:outline-hidden focus:ring-1 focus:ring-slate-500 bg-white"
               />
             </div>
             <button
               onClick={fetchLogs}
-              className="p-1.5 rounded-lg border border-gray-200 bg-white text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition shadow-2xs cursor-pointer"
+              className="p-1.5 rounded-md border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer"
               title="Tải lại nhật ký"
             >
-              <RefreshCw className={cn("w-4 h-4", loading && "animate-spin text-purple-600")} />
+              <RefreshCw className={cn("w-4 h-4", loading && "animate-spin text-slate-900")} />
             </button>
           </div>
         </div>
@@ -216,7 +216,7 @@ export function AIUseLogTab() {
         <div className="overflow-x-auto">
           {loading ? (
             <div className="py-16 text-center">
-              <div className="w-8 h-8 border-3 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+              <div className="w-8 h-8 border-2 border-slate-900 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
               <p className="text-xs text-gray-500">Đang tải nhật ký sử dụng AI...</p>
             </div>
           ) : filteredLogs.length === 0 ? (
@@ -261,8 +261,8 @@ export function AIUseLogTab() {
                     <React.Fragment key={log.id}>
                       <tr
                         className={cn(
-                          "hover:bg-purple-50/40 transition cursor-pointer",
-                          isExpanded && "bg-purple-50/30"
+                          "hover:bg-slate-50 transition cursor-pointer",
+                          isExpanded && "bg-slate-50"
                         )}
                         onClick={() => setExpandedLogId(isExpanded ? null : log.id)}
                       >
@@ -275,7 +275,7 @@ export function AIUseLogTab() {
                         <td className="py-3 px-4 whitespace-nowrap">
                           <span
                             className={cn(
-                              "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border",
+                              "inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border",
                               badge.color,
                               badge.border
                             )}
@@ -291,7 +291,7 @@ export function AIUseLogTab() {
                           {log.tokens_used ? log.tokens_used.toLocaleString() : "0"}
                         </td>
                         <td className="py-3 px-4 text-right whitespace-nowrap">
-                          <span className="font-bold text-purple-700 font-mono">
+                          <span className="font-bold text-slate-900 font-mono">
                             -{log.credits_charged || 0} CR
                           </span>
                         </td>
@@ -311,14 +311,14 @@ export function AIUseLogTab() {
 
                       {/* Expanded Row Details */}
                       {isExpanded && (
-                        <tr className="bg-purple-50/20">
+                        <tr className="bg-slate-50/50">
                           <td colSpan={6} className="py-3 px-6 text-xs text-gray-600">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-white p-4 rounded-xl border border-purple-100 shadow-2xs">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-white p-4 rounded-md border border-slate-200">
                               <div>
                                 <span className="font-semibold text-gray-800 block mb-1">
                                   📥 Input / Yêu cầu gửi tới Agent:
                                 </span>
-                                <p className="text-gray-600 bg-gray-50 p-2.5 rounded-lg font-mono text-[11px] leading-relaxed whitespace-pre-wrap">
+                                <p className="text-gray-600 bg-gray-50 p-2.5 rounded-md font-mono text-[11px] leading-relaxed whitespace-pre-wrap">
                                   {formatSummaryText(log.input_summary, "Không có tóm tắt đầu vào.")}
                                 </p>
                               </div>
@@ -326,7 +326,7 @@ export function AIUseLogTab() {
                                 <span className="font-semibold text-gray-800 block mb-1">
                                   📤 Output / Kết quả Agent trả về:
                                 </span>
-                                <p className="text-gray-600 bg-gray-50 p-2.5 rounded-lg font-mono text-[11px] leading-relaxed whitespace-pre-wrap">
+                                <p className="text-gray-600 bg-gray-50 p-2.5 rounded-md font-mono text-[11px] leading-relaxed whitespace-pre-wrap">
                                   {formatSummaryText(log.output_summary, "Hoàn thành tác vụ thành công.")}
                                 </p>
                               </div>
