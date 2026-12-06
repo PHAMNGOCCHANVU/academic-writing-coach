@@ -133,14 +133,7 @@ export function JobProgress({
           </div>
         </div>
 
-        <div className="text-right">
-          <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-800 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md">
-            <Zap className="h-3 w-3 fill-current" />
-            <span>
-              {actualCredits > 0 ? actualCredits : estimatedCredits} Credits
-            </span>
-          </div>
-        </div>
+        <div className="text-right" />
       </div>
 
       {/* Stage Stepper List */}
@@ -246,13 +239,10 @@ export function JobProgress({
                   </p>
                 )}
 
-                {/* Tokens and credits info */}
+                {/* Token telemetry remains available for diagnostics; billing is disabled. */}
                 {isCompleted && (stage.tokens_used || 0) > 0 && (
                   <div className="flex items-center gap-2 mt-1 text-[10px] text-muted-foreground">
                     <span>{stage.tokens_used} tokens</span>
-                    {stage.credits_charged ? (
-                      <span>• {stage.credits_charged} credits</span>
-                    ) : null}
                   </div>
                 )}
               </div>

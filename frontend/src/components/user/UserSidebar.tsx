@@ -1,40 +1,38 @@
 "use client";
 
 import React from "react";
-import { User, Activity, CreditCard, Settings, ChevronRight } from "lucide-react";
+import { User, Activity, Settings, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type UserTabType = "profile" | "ai-log" | "credits" | "settings";
+export type UserTabType = "profile" | "ai-log" | "settings";
 
 interface UserSidebarProps {
   activeTab: UserTabType;
   onTabChange: (tab: UserTabType) => void;
-  userCredits?: number;
 }
 
-export function UserSidebar({ activeTab, onTabChange, userCredits = 0 }: UserSidebarProps) {
-  const tabs = [
+export function UserSidebar({ activeTab, onTabChange }: UserSidebarProps) {
+  const tabs: Array<{
+    id: UserTabType;
+    label: string;
+    description: string;
+    icon: typeof User;
+    badge?: string;
+  }> = [
     {
-      id: "profile" as UserTabType,
+      id: "profile",
       label: "Hồ sơ cá nhân",
       description: "Thông tin cơ bản & trường viện",
       icon: User,
     },
     {
-      id: "ai-log" as UserTabType,
+      id: "ai-log",
       label: "Nhật ký Sử dụng AI",
       description: "Minh bạch chi tiêu token & agent",
       icon: Activity,
     },
     {
-      id: "credits" as UserTabType,
-      label: "Quản lý Credits",
-      description: "Số dư & lịch sử giao dịch",
-      icon: CreditCard,
-      badge: `${userCredits} CR`,
-    },
-    {
-      id: "settings" as UserTabType,
+      id: "settings",
       label: "Cài đặt tài khoản",
       description: "Tùy chọn & bảo mật",
       icon: Settings,

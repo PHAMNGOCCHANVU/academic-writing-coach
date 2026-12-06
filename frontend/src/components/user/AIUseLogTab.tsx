@@ -6,7 +6,6 @@ import {
   Activity,
   Bot,
   Zap,
-  Coins,
   ChevronLeft,
   ChevronRight,
   Filter,
@@ -94,7 +93,6 @@ export function AIUseLogTab() {
   }, [fetchLogs]);
 
   const totalTokens = logs.reduce((sum, item) => sum + (item.tokens_used || 0), 0);
-  const totalCredits = logs.reduce((sum, item) => sum + (item.credits_charged || 0), 0);
 
   const filteredLogs = logs.filter((log) => {
     if (!searchTerm) return true;
@@ -111,7 +109,7 @@ export function AIUseLogTab() {
   return (
     <div className="space-y-6">
       {/* Metric Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="bg-white rounded-md border border-slate-200 p-5 flex items-center gap-4">
           <div className="w-12 h-12 rounded-md bg-slate-100 text-slate-800 flex items-center justify-center shrink-0">
             <Activity className="w-6 h-6" />
@@ -139,21 +137,6 @@ export function AIUseLogTab() {
               {totalTokens.toLocaleString()}
             </div>
             <div className="text-[11px] text-gray-400 mt-0.5">Prompt & Completion</div>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-gray-200/80 shadow-2xs p-5 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-            <Coins className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
-              Credits đã trừ
-            </div>
-            <div className="text-2xl font-bold text-gray-900 mt-0.5">
-              {totalCredits.toLocaleString()} CR
-            </div>
-            <div className="text-[11px] text-gray-400 mt-0.5">Chi phí minh bạch</div>
           </div>
         </div>
       </div>
@@ -224,7 +207,7 @@ export function AIUseLogTab() {
               <Bot className="w-10 h-10 text-gray-300 mx-auto mb-2" />
               <h4 className="text-sm font-semibold text-gray-700">Chưa có nhật ký AI</h4>
               <p className="text-xs text-gray-400 mt-1 max-w-sm mx-auto">
-                Khi bạn sử dụng các tác nhân (Dàn ý, Tìm tài liệu, Trích dẫn), toàn bộ chi tiết minh bạch về token và credits sẽ xuất hiện ở đây.
+                Khi bạn sử dụng các tác nhân (Dàn ý, Tìm tài liệu, Trích dẫn), toàn bộ chi tiết minh bạch về token sẽ xuất hiện ở đây.
               </p>
             </div>
           ) : (
@@ -235,7 +218,6 @@ export function AIUseLogTab() {
                   <th className="py-3 px-4">Tác nhân (Agent)</th>
                   <th className="py-3 px-4">Tóm tắt tác vụ</th>
                   <th className="py-3 px-4 text-right">Tokens</th>
-                  <th className="py-3 px-4 text-right">Credits</th>
                   <th className="py-3 px-4 text-center">Chi tiết</th>
                 </tr>
               </thead>
@@ -289,11 +271,6 @@ export function AIUseLogTab() {
                         </td>
                         <td className="py-3 px-4 text-right font-mono font-semibold text-gray-700">
                           {log.tokens_used ? log.tokens_used.toLocaleString() : "0"}
-                        </td>
-                        <td className="py-3 px-4 text-right whitespace-nowrap">
-                          <span className="font-bold text-slate-900 font-mono">
-                            -{log.credits_charged || 0} CR
-                          </span>
                         </td>
                         <td className="py-3 px-4 text-center">
                           <button

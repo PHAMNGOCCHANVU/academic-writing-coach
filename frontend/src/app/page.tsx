@@ -22,7 +22,6 @@ export default function LandingPage() {
           </div>
           <div className="hidden md:flex space-x-8 text-sm font-medium text-slate-600">
             <Link href="#" className="hover:text-slate-900 transition-colors">Tính năng</Link>
-            <Link href="/pricing" className="hover:text-slate-900 transition-colors">Bảng giá</Link>
             <Link href="#" className="hover:text-slate-900 transition-colors">Tài liệu hướng dẫn</Link>
           </div>
 
@@ -60,12 +59,6 @@ export default function LandingPage() {
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
             </svg>
-          </Link>
-          <Link
-            href="/pricing"
-            className="border border-slate-200 text-slate-700 px-5 py-3 rounded-md text-sm font-medium hover:bg-slate-50 transition-colors"
-          >
-            Xem bảng giá & Credits
           </Link>
         </div>
       </section>

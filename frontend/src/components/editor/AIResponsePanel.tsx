@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import Link from "next/link";
 import {
   Loader2,
   Sparkles,
@@ -28,8 +27,8 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
+  ApiError,
   agentApi,
-  creditApi,
   type SuggestionItem,
   type PipelineEstimateResponse,
   type ProposalData,
@@ -205,14 +204,19 @@ export function AIResponsePanel({
         role: "assistant",
         content: res.response,
         timestamp: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
-        creditsCharged: 1,
+        creditsCharged: 0,
         tokensUsed: res.tokens_used,
         diffPreview: diffData,
       };
       setChatMessages((prev) => [...prev, assistantMsg]);
       onCreditDeducted?.();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Không thể kết nối với AI Assistant.";
+      const message =
+        err instanceof ApiError && err.status === 429
+          ? "Tính năng đang trong beta, liên hệ để được cấp thêm quota."
+          : err instanceof Error
+            ? err.message
+            : "Không thể kết nối với AI Assistant.";
       setAskError(message);
     } finally {
       setIsAsking(false);
@@ -263,11 +267,13 @@ export function AIResponsePanel({
     },
   ];
 
-  const isOutOfCredits =
-    askError?.toLowerCase().includes("credit") ||
-    jobError?.toLowerCase().includes("credit") ||
-    askError?.includes("402") ||
-    jobError?.includes("402");
+  const isBetaQuotaExhausted =
+    askError?.toLowerCase().includes("quota") ||
+    jobError?.toLowerCase().includes("quota") ||
+    askError?.toLowerCase().includes("beta") ||
+    jobError?.toLowerCase().includes("beta") ||
+    askError?.includes("429") ||
+    jobError?.includes("429");
 
   return (
     <aside className="flex h-full flex-col border-l border-border bg-card p-4 shadow-sm overflow-y-auto">
@@ -323,16 +329,10 @@ export function AIResponsePanel({
       </div>
 
       {/* Credit Warning Banner */}
-      {isOutOfCredits && (
+      {isBetaQuotaExhausted && (
         <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-800 shrink-0">
           <div className="flex items-center justify-between">
-            <span className="font-semibold">⚠️ Bạn đã hết Credits học thuật</span>
-            <Link
-              href="/pricing"
-              className="text-slate-900 underline font-semibold hover:text-slate-700"
-            >
-              Nạp thêm
-            </Link>
+            <span className="font-semibold">Tính năng đang trong beta, liên hệ để được cấp thêm quota.</span>
           </div>
         </div>
       )}
@@ -653,7 +653,7 @@ export function AIResponsePanel({
                 ) : (
                   <>
                     <Zap className="h-4 w-4 fill-current text-amber-300" />
-                    <span>Khởi chạy quy trình Auto ({estimate?.estimated_cost ?? 6} Credits)</span>
+                    <span>Khởi chạy quy trình Auto</span>
                   </>
                 )}
               </Button>
@@ -685,7 +685,7 @@ export function AIResponsePanel({
             <div className="text-xs font-semibold text-foreground mb-1.5 flex justify-between items-center">
               <span>Tác vụ cố vấn nhanh</span>
               <span className="text-[10px] font-medium text-slate-700 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded">
-                🪙 1 Credit / lần
+                Beta quota
               </span>
             </div>
             <div className="grid grid-cols-2 gap-1.5">

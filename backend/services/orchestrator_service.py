@@ -26,11 +26,7 @@ try:
     from backend.agents.compose_agent import compose_agent
     from backend.agents.validate_agent import validate_agent
     from backend.services.proposal_service import proposal_service
-    from backend.services.credit_service import (
-        deduct_checkpoint,
-        refund_unspent,
-    )
-    from backend.config import settings
+    from backend.services.mvp_quota_service import consume_mvp_quota, MVP_QUOTA_MESSAGE
     import backend.services.project_service as project_service
 except ImportError:
     from database import AsyncSessionLocal
@@ -45,11 +41,7 @@ except ImportError:
     from agents.compose_agent import compose_agent
     from agents.validate_agent import validate_agent
     from services.proposal_service import proposal_service
-    from services.credit_service import (
-        deduct_checkpoint,
-        refund_unspent,
-    )
-    from config import settings
+    from services.mvp_quota_service import consume_mvp_quota, MVP_QUOTA_MESSAGE
     import services.project_service as project_service
 
 logger = logging.getLogger(__name__)
@@ -59,11 +51,11 @@ logger = logging.getLogger(__name__)
 
 STAGE_CREDIT_MAP = {
     "inspect_context": 0,
-    "build_outline": settings.AGENT_AUTO_CHECKPOINT_COST_OUTLINE,
-    "research": settings.AGENT_AUTO_CHECKPOINT_COST_LITERATURE,
+    "build_outline": 1,
+    "research": 1,
     "extract_evidence": 1,
-    "compose": 2,
-    "validate": settings.AGENT_AUTO_CHECKPOINT_COST_CITATION,
+    "compose": 1,
+    "validate": 1,
     "build_proposal": 0,
 }
 
@@ -127,14 +119,6 @@ class OrchestratorService:
                 if not job:
                     return
                 if job.status != "cancelled":
-                    user = await cancel_db.get(User, user_id)
-                    estimated = job.estimated_credits or 0
-                    actual = job.actual_credits or 0
-                    refund_amount = max(0, estimated - actual)
-                    if refund_amount > 0 and user:
-                        await refund_unspent(
-                            cancel_db, user, refund_amount, reason=f"Job cancelled: {job_id}"
-                        )
                     job.status = "cancelled"
                     job.completed_at = datetime.now(timezone.utc)
                     job.error = "Cancelled by user"
@@ -197,22 +181,20 @@ class OrchestratorService:
                 stage.started_at = datetime.now(timezone.utc)
                 await db.commit()
 
-                # Deduct credits for this stage
+                # Reserve 1 MVP quota unit for this AI stage
                 cost = STAGE_CREDIT_MAP.get(stage.stage_type, 1)
                 if cost > 0:
-                    deducted = await deduct_checkpoint(
-                        db, user, f"Agent stage: {stage.stage_type}", cost
-                    )
+                    deducted = await consume_mvp_quota(db, user, cost)
                     if not deducted:
                         stage.status = "failed"
-                        stage.error = "Số dư không đủ"
+                        stage.error = MVP_QUOTA_MESSAGE
                         job.status = "failed"
-                        job.error = f"Số dư không đủ cho stage: {stage.stage_type}"
+                        job.error = MVP_QUOTA_MESSAGE
                         job.completed_at = datetime.now(timezone.utc)
                         await db.commit()
                         return
 
-                    stage.credits_charged = cost
+                    stage.credits_charged = 0
                     total_charged += cost
 
                 # Execute stage with retry
@@ -273,7 +255,7 @@ class OrchestratorService:
                 job.result = agent_state.get("result") or agent_state.get("ai_response")
                 job.status = "completed"
 
-            job.actual_credits = total_charged
+            job.actual_credits = 0
             job.completed_at = datetime.now(timezone.utc)
             await db.commit()
 
@@ -285,14 +267,6 @@ class OrchestratorService:
             job.status = "failed"
             job.error = str(exc)
             job.completed_at = datetime.now(timezone.utc)
-
-            # Refund unspent credits
-            estimated = job.estimated_credits or 0
-            unspent = estimated - total_charged
-            if unspent > 0:
-                await refund_unspent(
-                    db, user, unspent, reason=f"Job failed: {exc}"
-                )
             await db.commit()
 
         finally:
@@ -678,16 +652,6 @@ class OrchestratorService:
             logger.info("Cancelling active asyncio background task for job %s", job_id)
             running_task.cancel()
 
-        # Calculate refund
-        estimated = job.estimated_credits or 0
-        actual = job.actual_credits or 0
-        refund_amount = max(0, estimated - actual)
-
-        if refund_amount > 0:
-            await refund_unspent(
-                db, user, refund_amount, reason=f"Job cancelled: {job_id}"
-            )
-
         job.status = "cancelled"
         job.completed_at = datetime.now(timezone.utc)
         job.error = "Cancelled by user"
@@ -702,7 +666,7 @@ class OrchestratorService:
         return {
             "job_id": job_id,
             "status": "cancelled",
-            "credits_refunded": refund_amount,
+            "credits_refunded": 0,
         }
 
 

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { UserProfileFull, userApi } from "@/lib/api";
+import { BetaQuotaBadge } from "@/components/BetaQuotaBadge";
 import { User, Mail, Phone, GraduationCap, Building2, Hash, FileText, CheckCircle2, Save, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
 
@@ -92,9 +93,10 @@ export function ProfileTab({ user, onUserUpdated }: ProfileTabProps) {
             <div className="flex items-center gap-2 mt-1.5 text-xs text-gray-400">
               <span>Tham gia từ {formattedDate}</span>
               <span>•</span>
-              <span className="font-semibold text-slate-800 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
-                {user.credit_balance || user.credits || 0} Credits
-              </span>
+              <BetaQuotaBadge
+                used={user.mvp_usage_count}
+                limit={user.mvp_usage_limit}
+              />
             </div>
           </div>
         </div>

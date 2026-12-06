@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authApi, projectApi, clearAuthToken, UserProfile, ProjectData } from "@/lib/api";
 import { Pencil, Trash2 } from "lucide-react";
+import { BetaQuotaBadge } from "@/components/BetaQuotaBadge";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -130,9 +131,7 @@ export default function DashboardPage() {
         </div>
 
         <div className="flex items-center space-x-4">
-          <Link href="/pricing" className="bg-slate-100 text-slate-800 px-3 py-1.5 rounded-md text-xs font-medium flex items-center hover:bg-slate-200 transition-colors border border-slate-200">
-            <span className="mr-1.5">Credits:</span> <strong>{user ? user.credits : 120}</strong>
-          </Link>
+          <BetaQuotaBadge used={user?.mvp_usage_count} limit={user?.mvp_usage_limit} />
           <Link
             href="/user/profile"
             className="flex items-center space-x-3 border-l border-slate-200 pl-4 hover:opacity-90 transition-opacity group cursor-pointer"

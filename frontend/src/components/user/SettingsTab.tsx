@@ -182,7 +182,7 @@ export function SettingsTab({ userEmail }: SettingsTabProps) {
           <div>
             <h3 className="text-base font-bold text-red-900">Vùng nguy hiểm</h3>
             <p className="text-xs text-red-700 mt-0.5">
-              Hành động này không thể hoàn tác. Mọi đề tài, dàn ý, tài liệu tra cứu và số dư credits sẽ bị xóa vĩnh viễn khỏi máy chủ.
+              Hành động này không thể hoàn tác. Mọi đề tài, dàn ý và tài liệu tra cứu sẽ bị xóa vĩnh viễn khỏi máy chủ.
             </p>
           </div>
         </div>

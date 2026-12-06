@@ -4,6 +4,7 @@ import { useEffect, useState, useRef, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
+  ApiError,
   projectApi,
   outlineApi,
   authApi,
@@ -30,7 +31,7 @@ import { TiptapEditor } from "@/components/editor/TiptapEditor";
 import { AIResponsePanel } from "@/components/editor/AIResponsePanel";
 import { LiteratureList } from "@/components/literature/LiteratureList";
 import { SearchFilters } from "@/components/literature/SearchFilters";
-import { CreditBalance } from "@/components/CreditBalance";
+import { BetaQuotaBadge } from "@/components/BetaQuotaBadge";
 import { ExportDropdown } from "@/components/workspace/ExportDropdown";
 import { ImportModal } from "@/components/workspace/ImportModal";
 import { formatAuthors, type LiteraturePaper, type LiteratureFilters, type SelectedPaperItem } from "@/components/literature/types";
@@ -169,7 +170,6 @@ function WorkspaceContent() {
   const editorDocument = documentJSON;
   const [selectedText, setSelectedText] = useState("");
   const [isAIResponsePanelOpen, setIsAIResponsePanelOpen] = useState(false);
-  const [creditTrigger, setCreditTrigger] = useState(0);
 
   // Literature Search State
   const [literatureQuery, setLiteratureQuery] = useState("");
@@ -188,6 +188,20 @@ function WorkspaceContent() {
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [insertReferenceHtml, setInsertReferenceHtml] = useState<string | null>(null);
   const [searchModeBadge, setSearchModeBadge] = useState<{ text: string; isCache: boolean } | null>(null);
+  const [betaQuotaBanner, setBetaQuotaBanner] = useState<string | null>(null);
+
+  const BETA_QUOTA_MESSAGE = "Tính năng đang trong beta, liên hệ để được cấp thêm quota.";
+
+  const refreshUserQuota = () => {
+    authApi
+      .getMe()
+      .then((me) => setUser(me))
+      .catch(() => {});
+  };
+
+  const isQuotaError = (err: unknown) =>
+    (err instanceof ApiError && err.status === 429) ||
+    (err instanceof Error && (err.message.toLowerCase().includes("quota") || err.message.includes("429")));
 
   // Selected Papers Persistent State
   const [selectedPapers, setSelectedPapers] = useState<SelectedPaperItem[]>([]);
@@ -319,7 +333,7 @@ function WorkspaceContent() {
             setLiteratureQuery(recentRes.query || "");
             setSubmittedLiteratureQuery(recentRes.query || "");
             setSearchModeBadge({
-              text: "⚡ Khôi phục từ bộ nhớ đệm 48h (0 Credit)",
+              text: "⚡ Khôi phục từ bộ nhớ đệm 48h",
               isCache: true,
             });
           }
@@ -364,21 +378,26 @@ function WorkspaceContent() {
 
       if (response.cached) {
         setSearchModeBadge({
-          text: "⚡ Trong bộ nhớ đệm (0 Credit)",
+          text: "⚡ Trong bộ nhớ đệm",
           isCache: true,
         });
       } else {
         setSearchModeBadge({
-          text: "🔍 Tìm kiếm mới (-1 Credit)",
+          text: "🔍 Tìm kiếm mới",
           isCache: false,
         });
-        setCreditTrigger((c) => c + 1); // Cập nhật số dư Header real-time!
+        refreshUserQuota();
       }
     } catch (error: Error | unknown) {
       setLiteraturePapers([]);
       setExpandedQueries([]);
-      const message = error instanceof Error ? error.message : "Không thể tải danh sách tài liệu từ các nguồn học thuật.";
-      setLiteratureError(message);
+      if (isQuotaError(error)) {
+        setBetaQuotaBanner(BETA_QUOTA_MESSAGE);
+        setLiteratureError(BETA_QUOTA_MESSAGE);
+      } else {
+        const message = error instanceof Error ? error.message : "Không thể tải danh sách tài liệu từ các nguồn học thuật.";
+        setLiteratureError(message);
+      }
     } finally {
       setLiteratureLoading(false);
     }
@@ -547,9 +566,13 @@ function WorkspaceContent() {
       }
       setCitationResult(res);
       setIsCitationModalOpen(true);
-      setCreditTrigger((c) => c + 1); // Trừ 2 Credits và cập nhật số dư tức thì!
+      refreshUserQuota();
     } catch (err: unknown) {
-      alert("Kiểm tra trích dẫn thất bại: " + (err instanceof Error ? err.message : "Vui lòng kiểm tra lại số dư"));
+      if (isQuotaError(err)) {
+        setBetaQuotaBanner(BETA_QUOTA_MESSAGE);
+      } else {
+        alert("Kiểm tra trích dẫn thất bại: " + (err instanceof Error ? err.message : "Đã có lỗi xảy ra"));
+      }
     } finally {
       setCheckingCitations(false);
     }
@@ -575,11 +598,15 @@ function WorkspaceContent() {
         setOutlineNodes(nodes);
         setEditorContent(outlineNodesToHtml(nodes));
         setSaveStatus("Đã lưu dàn ý mới");
-        setCreditTrigger((c) => c + 1);
+        refreshUserQuota();
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Đã có lỗi xảy ra";
-      alert("Không thể sinh dàn ý AI: " + msg);
+      if (isQuotaError(err)) {
+        setBetaQuotaBanner(BETA_QUOTA_MESSAGE);
+      } else {
+        const msg = err instanceof Error ? err.message : "Đã có lỗi xảy ra";
+        alert("Không thể sinh dàn ý AI: " + msg);
+      }
     } finally {
       setGenerating(false);
     }
@@ -760,12 +787,12 @@ function WorkspaceContent() {
             editorContent={editorContent}
           />
 
-          {/* Nút Kiểm tra trích dẫn toàn bài (2 Credits) */}
+          {/* Nút Kiểm tra trích dẫn toàn bài */}
           <button
             onClick={handleCheckCitations}
             disabled={checkingCitations}
             className="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs px-2.5 py-1.5 rounded-md font-medium transition flex items-center shadow-none disabled:opacity-60"
-            title="Quét câu khẳng định thiếu nguồn & đối soát tài liệu (Chi phí: 2 Credits)"
+            title="Quét câu khẳng định thiếu nguồn và đối soát tài liệu"
           >
             {checkingCitations ? (
               <>
@@ -775,7 +802,7 @@ function WorkspaceContent() {
             ) : (
               <>
                 <FileCheck className="w-3.5 h-3.5 mr-1.5 text-slate-700" />
-                <span>Kiểm tra trích dẫn (2 Credits)</span>
+                <span>Kiểm tra trích dẫn</span>
               </>
             )}
           </button>
@@ -792,7 +819,7 @@ function WorkspaceContent() {
 
           <div className="h-4 w-px bg-slate-200 mx-1" />
 
-          <CreditBalance initialBalance={user?.credits} refreshTrigger={creditTrigger} />
+          <BetaQuotaBadge used={user?.mvp_usage_count} limit={user?.mvp_usage_limit} />
 
           <Link
             href="/user/profile"
@@ -805,6 +832,20 @@ function WorkspaceContent() {
           </Link>
         </div>
       </header>
+
+      {betaQuotaBanner && (
+        <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs text-amber-800 flex items-center justify-between shrink-0">
+          <span className="font-semibold">{betaQuotaBanner}</span>
+          <button
+            type="button"
+            onClick={() => setBetaQuotaBanner(null)}
+            className="text-amber-700 hover:text-amber-900 font-bold px-2 py-0.5 rounded"
+            aria-label="Đóng thông báo quota"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {/* Main Workspace Layout */}
       <div className="flex-1 flex overflow-hidden">
@@ -894,7 +935,7 @@ function WorkspaceContent() {
                   <div className="text-2xl mb-2">📑</div>
                   <h4 className="text-xs font-bold text-gray-800 mb-1">Chưa có Dàn ý</h4>
                   <p className="text-[11px] text-gray-500 mb-4">
-                    Nhấn nút bên dưới để AI tự động sinh cấu trúc dàn ý chuẩn cho đề tài này (Chi phí: 2 Credits).
+                    Nhấn nút bên dưới để AI tự động sinh cấu trúc dàn ý chuẩn cho đề tài này trong quota beta.
                   </p>
                   <button
                     onClick={handleGenerateOutline}
@@ -1420,7 +1461,7 @@ function WorkspaceContent() {
               <AIResponsePanel
                 selectedText={selectedText}
                 projectId={project?.id}
-                onCreditDeducted={() => setCreditTrigger((c) => c + 1)}
+                onCreditDeducted={refreshUserQuota}
                 onClose={() => {
                   setIsAIResponsePanelOpen(false);
                   setSelectedText("");

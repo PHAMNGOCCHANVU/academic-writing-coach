@@ -42,13 +42,15 @@ try:
     from backend.services.planner_service import planner_service
     from backend.services.orchestrator_service import orchestrator_service
     from backend.services.proposal_service import proposal_service
-    from backend.services.credit_service import (
-        preauthorize_auto_mode,
-        get_credit_balance,
-    )
     from backend.services.llm_service import llm_service
     from backend.services.ai_use_logger import ai_use_logger
     from backend.config import settings
+    from backend.services.mvp_quota_service import (
+        can_consume_mvp_quota,
+        consume_mvp_quota,
+        quota_exhausted,
+        MVP_QUOTA_MESSAGE,
+    )
     import backend.services.project_service as project_service
 except ImportError:
     from api.dependencies import get_current_user
@@ -75,13 +77,15 @@ except ImportError:
     from services.planner_service import planner_service
     from services.orchestrator_service import orchestrator_service
     from services.proposal_service import proposal_service
-    from services.credit_service import (
-        preauthorize_auto_mode,
-        get_credit_balance,
-    )
     from services.llm_service import llm_service
     from services.ai_use_logger import ai_use_logger
     from config import settings
+    from services.mvp_quota_service import (
+        can_consume_mvp_quota,
+        consume_mvp_quota,
+        quota_exhausted,
+        MVP_QUOTA_MESSAGE,
+    )
     import services.project_service as project_service
 
 logger = logging.getLogger(__name__)
@@ -163,14 +167,9 @@ async def create_job(
                 detail="Bạn cần đồng ý với Tuyên bố Liêm chính Học thuật trước khi khởi chạy Auto.",
             )
 
-        # Preauthorize credits
-        authorized = await preauthorize_auto_mode(db, current_user, estimated_credits)
-        if not authorized:
-            balance = await get_credit_balance(db, current_user.id)
-            raise HTTPException(
-                status_code=status.HTTP_402_PAYMENT_REQUIRED,
-                detail=f"Số dư không đủ ({estimated_credits} Credits, hiện có: {balance} Credits).",
-            )
+        # Check beta quota availability
+        if not can_consume_mvp_quota(current_user, estimated_credits):
+            raise quota_exhausted()
 
     # Create job record
     init_context_snapshot = {}
@@ -258,17 +257,12 @@ async def _execute_ask_inline(
     )
 
     start = time.time()
-    try:
-        from backend.services.credit_service import deduct_credits
-    except ImportError:
-        from services.credit_service import deduct_credits
-
-    deducted = await deduct_credits(db, user, 1, f"Ask Agent ({action})")
+    deducted = await consume_mvp_quota(db, user, 1)
     if not deducted:
         job.status = "failed"
-        job.error = "Số dư không đủ"
+        job.error = MVP_QUOTA_MESSAGE
         await db.commit()
-        return {"error": "Số dư không đủ"}
+        return {"error": MVP_QUOTA_MESSAGE}
 
     try:
         response_text, usage = await llm_service.generate_text_with_usage(
@@ -302,7 +296,7 @@ async def _execute_ask_inline(
         }
 
     job.status = "completed"
-    job.actual_credits = 1
+    job.actual_credits = 0
     job_result = {
         "response": response_text,
         "tokens": usage.get("total_tokens", 0),

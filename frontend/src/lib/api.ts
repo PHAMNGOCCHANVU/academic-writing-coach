@@ -19,6 +19,15 @@ export function clearAuthToken() {
   localStorage.removeItem("access_token");
 }
 
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getAuthToken();
   const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
@@ -43,7 +52,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     } catch {
       errorMessage = errorText || `Error ${response.status}: ${response.statusText}`;
     }
-    throw new Error(errorMessage);
+    throw new ApiError(errorMessage, response.status);
   }
 
   // Handle 204 No Content
@@ -65,6 +74,8 @@ export interface UserProfile {
   full_name?: string;
   avatar_url?: string;
   credits: number;
+  mvp_usage_count?: number;
+  mvp_usage_limit?: number;
 }
 
 export interface UserProfileFull {
@@ -80,6 +91,8 @@ export interface UserProfileFull {
   bio?: string;
   credits?: number;
   credit_balance?: number;
+  mvp_usage_count?: number;
+  mvp_usage_limit?: number;
   created_at?: string;
 }
 
@@ -342,10 +355,6 @@ export const citationApi = {
 };
 
 
-export interface CreditBalanceResponse {
-  balance: number;
-}
-
 export interface AIUseLogItem {
   id: string;
   agent_name: string;
@@ -358,17 +367,7 @@ export interface AIUseLogItem {
   created_at?: string;
 }
 
-export interface CreditTransactionItem {
-  id: string;
-  type: string;
-  amount: number;
-  balance_after: number;
-  description: string;
-  created_at?: string;
-}
-
 export const creditApi = {
-  getBalance: () => apiFetch<CreditBalanceResponse>("/api/v1/credits/balance"),
   getLogs: (limit = 50, projectId?: string) => {
     const query = new URLSearchParams({ limit: String(limit) });
     if (projectId) query.append("project_id", projectId);
@@ -383,7 +382,6 @@ export const creditApi = {
     if (projectId) query.append("project_id", projectId);
     return apiFetch<PaginatedAIUseLogs>(`/api/v1/credits/logs?${query.toString()}`);
   },
-  getTransactions: (limit = 20) => apiFetch<CreditTransactionItem[]>(`/api/v1/credits/transactions?limit=${limit}`),
 };
 
 export const userApi = {
@@ -700,7 +698,7 @@ export async function apiDownload(path: string, body: unknown, defaultFilename: 
     } catch {
       errorMessage = errorText;
     }
-    throw new Error(errorMessage);
+    throw new ApiError(errorMessage, res.status);
   }
   const blob = await res.blob();
   const disposition = res.headers.get("Content-Disposition");

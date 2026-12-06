@@ -11,6 +11,7 @@ try:
     from backend.api.dependencies import get_current_user
     from backend.config import settings
     from backend.schemas.user_schemas import UserProfileUpdate, UserProfileFull
+    from backend.services.mvp_quota_service import effective_quota_limit
 except ImportError:
     from database import get_db
     from security import create_access_token
@@ -19,6 +20,7 @@ except ImportError:
     from api.dependencies import get_current_user
     from config import settings
     from schemas.user_schemas import UserProfileUpdate, UserProfileFull
+    from services.mvp_quota_service import effective_quota_limit
 
 import uuid, secrets
 
@@ -63,7 +65,7 @@ async def google_callback(code: str, db: AsyncSession = Depends(get_db)):
             display_name=name,
             google_id=google_id,
             avatar_url=picture,
-            credit_balance=120
+            credit_balance=0
         )
         db.add(user)
         await db.commit()
@@ -107,7 +109,7 @@ async def dev_login(data: DevLoginRequest = DevLoginRequest(), db: AsyncSession 
             email=data.email,
             display_name=data.name,
             avatar_url="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100",
-            credit_balance=120
+            credit_balance=0
         )
         db.add(user)
         await db.commit()
@@ -128,7 +130,9 @@ async def dev_login(data: DevLoginRequest = DevLoginRequest(), db: AsyncSession 
             "email": user.email,
             "name": user.display_name,
             "avatar_url": user.avatar_url,
-            "credits": user.credit_balance
+            "credits": 0,
+            "mvp_usage_count": user.mvp_usage_count or 0,
+            "mvp_usage_limit": effective_quota_limit(user),
         }
     }
     response = JSONResponse(content=response_content)
@@ -162,8 +166,10 @@ async def get_me(current_user: User = Depends(get_current_user)):
         "faculty": current_user.faculty,
         "student_id": current_user.student_id,
         "bio": current_user.bio,
-        "credits": current_user.credit_balance,
-        "credit_balance": current_user.credit_balance,
+        "credits": 0,
+        "credit_balance": 0,
+        "mvp_usage_count": current_user.mvp_usage_count or 0,
+        "mvp_usage_limit": effective_quota_limit(current_user),
         "created_at": current_user.created_at.isoformat() if current_user.created_at else None,
     }
 
@@ -180,7 +186,9 @@ async def get_me_full(current_user: User = Depends(get_current_user)):
         faculty=current_user.faculty,
         student_id=current_user.student_id,
         bio=current_user.bio,
-        credit_balance=current_user.credit_balance or 0,
+        credit_balance=0,
+        mvp_usage_count=current_user.mvp_usage_count or 0,
+        mvp_usage_limit=effective_quota_limit(current_user),
         created_at=current_user.created_at.isoformat() if current_user.created_at else None,
     )
 
@@ -217,8 +225,10 @@ async def update_profile(
         "faculty": current_user.faculty,
         "student_id": current_user.student_id,
         "bio": current_user.bio,
-        "credits": current_user.credit_balance,
-        "credit_balance": current_user.credit_balance,
+        "credits": 0,
+        "credit_balance": 0,
+        "mvp_usage_count": current_user.mvp_usage_count or 0,
+        "mvp_usage_limit": effective_quota_limit(current_user),
         "created_at": current_user.created_at.isoformat() if current_user.created_at else None,
         "message": "Cập nhật thông tin thành công"
     }

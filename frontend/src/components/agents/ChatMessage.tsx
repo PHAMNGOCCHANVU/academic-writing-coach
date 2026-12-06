@@ -135,12 +135,6 @@ export function ChatMessage({
           </span>
 
           <div className="flex items-center gap-1.5">
-            {creditsCharged !== undefined && creditsCharged > 0 && (
-              <span className="inline-flex items-center gap-0.5 font-medium">
-                <Zap className="h-2.5 w-2.5 fill-current" />
-                {creditsCharged} cr
-              </span>
-            )}
             {timestamp && <span>{timestamp}</span>}
           </div>
         </div>

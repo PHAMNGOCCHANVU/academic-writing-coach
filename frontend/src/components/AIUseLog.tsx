@@ -49,21 +49,21 @@ export function AIUseLog({ projectId, refreshTrigger, isDockMode = false }: AIUs
                 id: 'sample-1',
                 agent_name: 'OutlineAgent',
                 tokens_used: 1840,
-                credits_charged: 2,
+                credits_charged: 0,
                 created_at: new Date().toISOString(),
               },
               {
                 id: 'sample-2',
                 agent_name: 'LiteratureAgent',
                 tokens_used: 920,
-                credits_charged: 1,
+                credits_charged: 0,
                 created_at: new Date(Date.now() - 3600000).toISOString(),
               },
               {
                 id: 'sample-3',
                 agent_name: 'AIAssistant',
                 tokens_used: 350,
-                credits_charged: 1,
+                credits_charged: 0,
                 created_at: new Date(Date.now() - 7200000).toISOString(),
               },
             ]);
@@ -84,7 +84,6 @@ export function AIUseLog({ projectId, refreshTrigger, isDockMode = false }: AIUs
   }, [projectId, refreshTrigger]);
 
   const totalTokens = logs.reduce((acc, cur) => acc + (cur.tokens_used || 0), 0);
-  const totalCredits = logs.reduce((acc, cur) => acc + (cur.credits_charged || 0), 0);
 
   const formatTime = (dateStr?: string) => {
     if (!dateStr) return 'Vừa xong';
@@ -115,9 +114,6 @@ export function AIUseLog({ projectId, refreshTrigger, isDockMode = false }: AIUs
             <span className="bg-slate-100 border border-slate-200 text-slate-800 px-2 py-0.5 rounded text-[11px] font-mono">
               Tokens: <strong>{totalTokens.toLocaleString('vi-VN')}</strong>
             </span>
-            <span className="bg-amber-50 border border-amber-200 text-amber-800 px-2 py-0.5 rounded text-[11px] font-mono font-semibold">
-              Đã trừ: <strong>-{totalCredits} credits</strong>
-            </span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -140,20 +136,19 @@ export function AIUseLog({ projectId, refreshTrigger, isDockMode = false }: AIUs
                 <th className="px-3 py-2">Thời gian</th>
                 <th className="px-3 py-2">Tác nhân AI / Hành động</th>
                 <th className="px-3 py-2 text-right">Tokens</th>
-                <th className="px-3 py-2 text-right">Credits</th>
                 <th className="px-3 py-2 text-center">Trạng thái</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 text-gray-700">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="p-4 text-center text-gray-400">
+                  <td colSpan={4} className="p-4 text-center text-gray-400">
                     <span className="inline-block animate-spin mr-1">⏳</span> Đang tải nhật ký...
                   </td>
                 </tr>
               ) : logs.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="p-4 text-center text-gray-400">
+                  <td colSpan={4} className="p-4 text-center text-gray-400">
                     Chưa có nhật ký tương tác AI trong đề tài này.
                   </td>
                 </tr>
@@ -171,9 +166,6 @@ export function AIUseLog({ projectId, refreshTrigger, isDockMode = false }: AIUs
                     </td>
                     <td className="px-3 py-2 text-right text-gray-600 font-mono text-[11px]">
                       {log.tokens_used > 0 ? log.tokens_used.toLocaleString('vi-VN') : '—'}
-                    </td>
-                    <td className="px-3 py-2 text-right font-bold text-red-600 whitespace-nowrap">
-                      -{log.credits_charged}
                     </td>
                     <td className="px-3 py-2 text-center">
                       <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -199,7 +191,7 @@ export function AIUseLog({ projectId, refreshTrigger, isDockMode = false }: AIUs
             <span>📊</span> Báo Cáo Minh Bạch Lịch Sử Sử Dụng AI (AI Use Log)
           </h2>
           <p className="text-xs text-gray-500 mt-0.5">
-            Ghi nhận chính xác số lượng tokens và credit được khấu trừ theo từng tác vụ học thuật của đề tài
+            Ghi nhận chính xác số lượng tokens tiêu thụ theo từng tác vụ học thuật của đề tài
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -219,7 +211,7 @@ export function AIUseLog({ projectId, refreshTrigger, isDockMode = false }: AIUs
       </div>
 
       {/* Summary Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
         <div className="bg-slate-50 border border-slate-200 rounded-md p-3">
           <div className="text-[11px] text-gray-500 font-medium">Tổng tác vụ AI đã gọi</div>
           <div className="text-lg font-bold text-gray-900 mt-0.5">
@@ -232,12 +224,6 @@ export function AIUseLog({ projectId, refreshTrigger, isDockMode = false }: AIUs
             {totalTokens.toLocaleString('vi-VN')} <span className="text-xs font-normal text-slate-600">tokens</span>
           </div>
         </div>
-        <div className="bg-amber-50/60 border border-amber-100 rounded-md p-3">
-          <div className="text-[11px] text-amber-800 font-medium">Tổng Credits đã dùng</div>
-          <div className="text-lg font-bold text-amber-900 mt-0.5 font-mono">
-            -{totalCredits} <span className="text-xs font-normal text-amber-700">credits</span>
-          </div>
-        </div>
       </div>
 
       {/* Logs Table */}
@@ -248,20 +234,19 @@ export function AIUseLog({ projectId, refreshTrigger, isDockMode = false }: AIUs
               <th className="p-3">Thời gian</th>
               <th className="p-3">Tác nhân AI / Hành động</th>
               <th className="p-3 text-right">Tokens tiêu thụ</th>
-              <th className="p-3 text-right">Credit đã dùng</th>
               <th className="p-3 text-center">Trạng thái</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 text-gray-700">
             {loading ? (
               <tr>
-                <td colSpan={5} className="p-6 text-center text-gray-400">
+                <td colSpan={4} className="p-6 text-center text-gray-400">
                   <span className="inline-block animate-spin mr-1">⏳</span> Đang tải nhật ký sử dụng...
                 </td>
               </tr>
             ) : logs.length === 0 ? (
               <tr>
-                <td colSpan={5} className="p-6 text-center text-gray-400">
+                <td colSpan={4} className="p-6 text-center text-gray-400">
                   Chưa có lịch sử gọi AI trong đề tài này. Khi bạn tạo dàn ý, tìm tài liệu hoặc hỏi AI, nhật ký sẽ được ghi nhận tại đây.
                 </td>
               </tr>
@@ -279,9 +264,6 @@ export function AIUseLog({ projectId, refreshTrigger, isDockMode = false }: AIUs
                   </td>
                   <td className="p-3 text-right text-gray-600 font-mono text-[11px]">
                     {log.tokens_used > 0 ? log.tokens_used.toLocaleString('vi-VN') : '—'}
-                  </td>
-                  <td className="p-3 text-right font-bold text-red-600 whitespace-nowrap">
-                    -{log.credits_charged} Credit
                   </td>
                   <td className="p-3 text-center">
                     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/50">

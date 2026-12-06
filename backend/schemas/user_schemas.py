@@ -7,6 +7,8 @@ class UserResponse(BaseModel):
     display_name: Optional[str] = None
     avatar_url: Optional[str] = None
     credit_balance: int
+    mvp_usage_count: int = 0
+    mvp_usage_limit: int = 50
 
 class UserProfileUpdate(BaseModel):
     display_name: Optional[str] = None
@@ -28,4 +30,6 @@ class UserProfileFull(BaseModel):
     student_id: Optional[str] = None
     bio: Optional[str] = None
     credit_balance: int = 0
+    mvp_usage_count: int = 0
+    mvp_usage_limit: int = 50
     created_at: Optional[str] = None

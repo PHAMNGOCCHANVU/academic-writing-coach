@@ -7,21 +7,21 @@ import { userApi, UserProfileFull } from "@/lib/api";
 import { UserSidebar, UserTabType } from "@/components/user/UserSidebar";
 import { ProfileTab } from "@/components/user/ProfileTab";
 import { AIUseLogTab } from "@/components/user/AIUseLogTab";
-import { CreditsTab } from "@/components/user/CreditsTab";
 import { SettingsTab } from "@/components/user/SettingsTab";
+import { BetaQuotaBadge } from "@/components/BetaQuotaBadge";
 import {
   ArrowLeft,
   GraduationCap,
-  Sparkles,
   LayoutDashboard,
-  Coins,
 } from "lucide-react";
 import { Toaster } from "react-hot-toast";
 
 function UserProfileContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialTab = (searchParams.get("tab") as UserTabType) || "profile";
+  const rawTab = searchParams.get("tab");
+  const initialTab: UserTabType =
+    rawTab === "ai-log" || rawTab === "settings" ? rawTab : "profile";
 
   const [activeTab, setActiveTab] = useState<UserTabType>(initialTab);
   const [user, setUser] = useState<UserProfileFull | null>(null);
@@ -84,10 +84,10 @@ function UserProfileContent() {
 
           <div className="flex items-center gap-3">
             {user && (
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-800">
-                <Coins className="w-3.5 h-3.5 text-slate-700" />
-                <span>{user.credit_balance || user.credits || 0} Credits</span>
-              </div>
+              <BetaQuotaBadge
+                used={user.mvp_usage_count}
+                limit={user.mvp_usage_limit}
+              />
             )}
 
             <Link
@@ -109,7 +109,7 @@ function UserProfileContent() {
             Quản Lý Tài Khoản & Trung Tâm AI
           </h1>
           <p className="text-xs sm:text-sm text-gray-500 mt-1">
-            Theo dõi minh bạch nhật ký sử dụng AI, số dư Credits, thông tin học thuật và tùy chọn hệ thống.
+            Theo dõi minh bạch nhật ký sử dụng AI, hạn mức Beta, thông tin học thuật và tùy chọn hệ thống.
           </p>
         </div>
 
@@ -128,7 +128,6 @@ function UserProfileContent() {
             <UserSidebar
               activeTab={activeTab}
               onTabChange={handleTabChange}
-              userCredits={user.credit_balance || user.credits || 0}
             />
 
             {/* Right Column: Tab Content */}
@@ -141,12 +140,6 @@ function UserProfileContent() {
               )}
 
               {activeTab === "ai-log" && <AIUseLogTab />}
-
-              {activeTab === "credits" && (
-                <CreditsTab
-                  creditBalance={user.credit_balance || user.credits || 0}
-                />
-              )}
 
               {activeTab === "settings" && (
                 <SettingsTab userEmail={user.email} />
