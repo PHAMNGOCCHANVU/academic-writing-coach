@@ -33,6 +33,7 @@ export function useDocumentController({
 
   const latestJSONRef = useRef<JSONContent | null>(null);
   const latestHTMLRef = useRef<string>("");
+  const wordCountRef = useRef<number>(0);
   const versionRef = useRef<number | undefined>(undefined);
   const isInitialLoadDoneRef = useRef<boolean>(false);
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -40,8 +41,24 @@ export function useDocumentController({
   useEffect(() => {
     latestJSONRef.current = documentJSON;
     latestHTMLRef.current = documentHTML;
+    wordCountRef.current = wordCount;
     versionRef.current = documentVersion;
-  }, [documentJSON, documentHTML, documentVersion]);
+  }, [documentJSON, documentHTML, wordCount, documentVersion]);
+
+  // Reset initialization flag & pending autosave whenever projectId changes
+  useEffect(() => {
+    isInitialLoadDoneRef.current = false;
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    latestJSONRef.current = null;
+    latestHTMLRef.current = "";
+    wordCountRef.current = 0;
+    setDocumentJSON(null);
+    setDocumentHTML("");
+    setIsDirty(false);
+  }, [projectId]);
 
   // Cleanup debounce on unmount
   useEffect(() => {
@@ -74,7 +91,7 @@ export function useDocumentController({
         const response = await documentApi.save(
           projectId,
           payload,
-          wordCount,
+          wordCountRef.current,
           versionRef.current
         );
 
@@ -114,6 +131,9 @@ export function useDocumentController({
       setDocumentJSON(json);
       setDocumentHTML(html);
       setWordCount(words);
+      latestJSONRef.current = json;
+      latestHTMLRef.current = html;
+      wordCountRef.current = words;
       setIsDirty(true);
       setSaveStatus("unsaved");
       setSaveStatusText("Chưa lưu...");
@@ -142,6 +162,11 @@ export function useDocumentController({
   // Load document from backend or local fallback
   const loadDocument = useCallback(
     async (targetProjectId: string, fallbackHtml = "") => {
+      isInitialLoadDoneRef.current = false;
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
       setIsLoading(true);
       try {
         const response = await documentApi.get(targetProjectId).catch(() => null);
@@ -151,34 +176,50 @@ export function useDocumentController({
           setDocumentVersion(docData.version);
           versionRef.current = docData.version;
           setWordCount(docData.word_count || 0);
+          wordCountRef.current = docData.word_count || 0;
 
           if (isStructuredDocument(docData.content)) {
             const normalized = normalizeDocumentToFlat(docData.content.document);
+            const html = docData.html || docData.content.html || "";
             setDocumentJSON(normalized);
-            setDocumentHTML(docData.html || docData.content.html || "");
+            setDocumentHTML(html);
+            latestJSONRef.current = normalized;
+            latestHTMLRef.current = html;
           } else {
             // Legacy content
             const html = docData.html || extractDocumentHtml(docData.content);
             setDocumentHTML(html);
             setDocumentJSON(null); // Tiptap will parse HTML and produce JSON
+            latestHTMLRef.current = html;
+            latestJSONRef.current = null;
           }
           setSaveStatus("saved");
           setSaveStatusText("Đã lưu");
         } else {
-          // Try local fallback
+          // Try local fallback (both HTML and JSON)
           let localHtml = "";
+          let localJSON: JSONContent | null = null;
           try {
             localHtml = localStorage.getItem(`draft_doc_${targetProjectId}`) || "";
+            const rawJson = localStorage.getItem(`draft_doc_json_${targetProjectId}`);
+            if (rawJson) {
+              const parsed = JSON.parse(rawJson);
+              if (parsed && typeof parsed === "object") {
+                localJSON = normalizeDocumentToFlat(parsed);
+              }
+            }
           } catch {
             // Ignore
           }
 
           const contentHtml = localHtml || fallbackHtml || "<p></p>";
           setDocumentHTML(contentHtml);
-          setDocumentJSON(null);
+          setDocumentJSON(localJSON);
+          latestHTMLRef.current = contentHtml;
+          latestJSONRef.current = localJSON;
           setDocumentVersion(1);
           setSaveStatus("saved");
-          setSaveStatusText("Bản nháp mới");
+          setSaveStatusText(localHtml || localJSON ? "Đang dùng bản nháp local" : "Bản nháp mới");
         }
       } finally {
         setIsLoading(false);
@@ -195,10 +236,13 @@ export function useDocumentController({
         setDocumentHTML(newContent);
         setDocumentJSON(null);
         latestHTMLRef.current = newContent;
+        latestJSONRef.current = null;
       } else {
         const normalized = normalizeDocumentToFlat(newContent);
         setDocumentJSON(normalized);
+        setDocumentHTML("");
         latestJSONRef.current = normalized;
+        latestHTMLRef.current = "";
       }
 
       if (newVersion !== undefined && newVersion !== null) {

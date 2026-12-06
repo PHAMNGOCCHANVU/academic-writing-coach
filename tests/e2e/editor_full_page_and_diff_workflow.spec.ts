@@ -45,7 +45,7 @@ test.describe("Requirements 02: Full Page Canvas, Reactive TOC & 2-Stage Diff Wo
     await expect(editor).toBeVisible();
 
     // Switch to live TOC if not already active
-    const tocTabBtn = page.locator('button:has-text("Mục lục")');
+    const tocTabBtn = page.getByRole("button", { name: "Mục lục", exact: true });
     if (await tocTabBtn.isVisible()) {
       await tocTabBtn.click();
     }
@@ -81,7 +81,7 @@ test.describe("Requirements 02: Full Page Canvas, Reactive TOC & 2-Stage Diff Wo
     }
 
     // Check Chat Diff Viewer component structure
-    const chatPanel = page.locator("aside").filter({ hasText: "AI Academic Coach" });
+    const chatPanel = page.locator("aside").filter({ hasText: "AI Academic Coach" }).last();
     await expect(chatPanel).toBeVisible();
   });
 

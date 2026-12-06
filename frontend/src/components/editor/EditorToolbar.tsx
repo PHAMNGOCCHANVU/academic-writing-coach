@@ -23,8 +23,6 @@ import {
   ChevronDown,
   LayoutTemplate,
   FileText,
-  BookOpen,
-  Maximize2,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -41,8 +39,6 @@ import {
 type EditorToolbarProps = {
   editor: Editor | null;
   onInsertToc?: () => void;
-  isA4Mode?: boolean;
-  onToggleA4Mode?: () => void;
   pageInfo?: { current: number; total: number };
 };
 
@@ -65,8 +61,6 @@ const FONT_SIZES = [
 export function EditorToolbar({
   editor,
   onInsertToc,
-  isA4Mode,
-  onToggleA4Mode,
   pageInfo,
 }: EditorToolbarProps) {
   const [isTableMenuOpen, setIsTableMenuOpen] = useState(false);
@@ -473,41 +467,8 @@ export function EditorToolbar({
         </Button>
       )}
 
-      {/* 10. Nút Khổ A4 vs Toàn màn hình */}
-      {onToggleA4Mode && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className={cn(
-            "h-7 px-2 text-[11px] font-medium flex items-center gap-1 border rounded-md transition",
-            isA4Mode
-              ? "bg-slate-900 text-white border-slate-900 font-medium"
-              : "bg-white text-slate-700 hover:bg-slate-100 border-slate-200"
-          )}
-          onClick={onToggleA4Mode}
-          title={
-            isA4Mode
-              ? "Đang ở chế độ xem Khổ A4 chuẩn học thuật (Click để chuyển Tràn viền)"
-              : "Đang ở chế độ Tràn viền (Click để chuyển xem Khổ A4 chuẩn học thuật)"
-          }
-        >
-          {isA4Mode ? (
-            <>
-              <BookOpen className="h-3.5 w-3.5 text-white" />
-              <span>Khổ A4</span>
-            </>
-          ) : (
-            <>
-              <Maximize2 className="h-3.5 w-3.5 text-slate-600" />
-              <span>Tràn viền</span>
-            </>
-          )}
-        </Button>
-      )}
-
-      {/* Hiển thị số trang Google Docs style khi ở A4 Mode */}
-      {isA4Mode && pageInfo && (
+      {/* Hiển thị số trang Google Docs style trên khổ A4 */}
+      {pageInfo && (
         <span className="text-[11px] text-slate-700 font-medium px-2 py-0.5 bg-slate-100 rounded-md border border-slate-200 select-none shadow-none">
           Trang {pageInfo.current} / {pageInfo.total}
         </span>

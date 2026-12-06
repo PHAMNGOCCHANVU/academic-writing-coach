@@ -8,12 +8,10 @@ export interface PaginationPluginState {
   decorations: DecorationSet;
   totalPages: number;
   currentPage: number;
-  isA4Mode: boolean;
 }
 
 export interface PaginationPluginOptions {
   onPageCountChange?: (current: number, total: number) => void;
-  isA4Mode?: boolean;
 }
 
 export const paginationPluginKey = new PluginKey<PaginationPluginState>("paginationPlugin");
@@ -36,7 +34,6 @@ export function createPaginationPlugin(
           decorations: DecorationSet.empty,
           totalPages: 1,
           currentPage: 1,
-          isA4Mode: options.isA4Mode ?? true,
         };
       },
 
@@ -97,24 +94,6 @@ export function createPaginationPlugin(
         if (!view || !view.dom || isMeasuring) return;
         const dom = view.dom;
         if (!dom.isConnected) return;
-
-        const currentState = paginationPluginKey.getState(view.state);
-        const isA4 = currentState?.isA4Mode ?? true;
-
-        // If fluid mode, clear decorations immediately
-        if (!isA4) {
-          if (currentState && currentState.decorations !== DecorationSet.empty) {
-            const tr = view.state.tr.setMeta(paginationPluginKey, {
-              decorations: DecorationSet.empty,
-              totalPages: 1,
-              currentPage: 1,
-            });
-            tr.setMeta("addToHistory", false);
-            view.dispatch(tr);
-            options.onPageCountChange?.(1, 1);
-          }
-          return;
-        }
 
         isMeasuring = true;
 
@@ -253,14 +232,8 @@ export function createPaginationPlugin(
 
       return {
         update(view, prevState) {
-          // Trigger Phase 2 remeasurement if document changed or mode switched
-          const prevPluginState = paginationPluginKey.getState(prevState);
-          const currentPluginState = paginationPluginKey.getState(view.state);
-
-          const docChanged = !prevState.doc.eq(view.state.doc);
-          const modeChanged = prevPluginState?.isA4Mode !== currentPluginState?.isA4Mode;
-
-          if (docChanged || modeChanged) {
+          // Trigger Phase 2 remeasurement if document changed
+          if (!prevState.doc.eq(view.state.doc)) {
             scheduleRepaginate(false);
           }
         },

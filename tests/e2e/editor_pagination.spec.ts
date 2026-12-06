@@ -23,7 +23,7 @@ test.describe("Editor Virtual Decoration-Only Pagination & Stability (A4 Mode)",
     await page.keyboard.press("Control+End");
     for (let i = 1; i <= 35; i++) {
       await page.keyboard.press("Enter");
-      await page.keyboard.type(
+      await page.keyboard.insertText(
         `Đoạn văn nghiên cứu học thuật số ${i} kiểm tra khả năng phân trang tự động trên khổ A4.`
       );
     }
@@ -60,17 +60,11 @@ test.describe("Editor Virtual Decoration-Only Pagination & Stability (A4 Mode)",
     expect(content).not.toContain("Dòng thử nghiệm hoàn tác");
   });
 
-  test("Kịch bản 4: Chuyển đổi giữa A4 Mode và Fluid Mode phải xóa/tạo lại page-break-widget", async ({ page }) => {
-    const toggleButton = page.locator('button[title*="Khổ A4"]');
-    await expect(toggleButton).toBeVisible();
-
-    await toggleButton.click();
-    await expect(page.locator(".page-break-widget")).toHaveCount(0);
-
-    const switchBackButton = page.locator('button[title*="Tràn viền"]');
-    await expect(switchBackButton).toBeVisible();
-    await switchBackButton.click();
-    await expect(page.locator(".page-break-widget").first()).toBeVisible({ timeout: 5000 });
+  test("Kịch bản 4: Trình soạn thảo luôn hiển thị khổ A4 tiêu chuẩn và không còn nút Tràn viền", async ({ page }) => {
+    await expect(page.locator('button[title*="Tràn viền"]')).toHaveCount(0);
+    await expect(page.locator('button[title*="Khổ A4"]')).toHaveCount(0);
+    await expect(page.locator(".a4-canvas-container")).toBeVisible();
+    await expect(page.getByText(/Khổ A4 \(210 × 297 mm\)/)).toBeVisible();
   });
 
   test("Kịch bản 5: Mở Dialog chỉnh sửa Header & Footer -> Cập nhật doc.attrs", async ({ page }) => {

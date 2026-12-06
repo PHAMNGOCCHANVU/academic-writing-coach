@@ -5,7 +5,6 @@ import { type Editor } from "@tiptap/react";
 
 interface PaginatedViewProps {
   children: React.ReactNode;
-  isA4Mode: boolean;
   documentTitle?: string;
   editor?: Editor | null;
   pageInfo?: { current: number; total: number };
@@ -14,7 +13,6 @@ interface PaginatedViewProps {
 
 export function PaginatedView({
   children,
-  isA4Mode,
   documentTitle,
   editor,
   pageInfo,
@@ -34,7 +32,7 @@ export function PaginatedView({
   // Track scroll position to update current page indicator based on page breaks in view
   useEffect(() => {
     const container = containerRef.current;
-    if (!container || !isA4Mode) return;
+    if (!container) return;
 
     const handleScroll = () => {
       const containerRect = container.getBoundingClientRect();
@@ -59,23 +57,7 @@ export function PaginatedView({
 
     container.addEventListener("scroll", handleScroll, { passive: true });
     return () => container.removeEventListener("scroll", handleScroll);
-  }, [isA4Mode, totalPages, currentPage]);
-
-  // Fluid / Pageless Mode
-  if (!isA4Mode) {
-    return (
-      <div className="w-full flex-1 overflow-y-auto py-8 px-4 flex flex-col items-center bg-gray-50/80">
-        <div className="w-full max-w-4xl bg-white p-6 sm:p-10 shadow-sm rounded-xl border border-gray-200">
-          {documentTitle && (
-            <h1 className="pt-2 pb-6 text-center text-2xl font-bold uppercase leading-snug text-gray-900 border-b border-gray-100 mb-6">
-              {documentTitle}
-            </h1>
-          )}
-          {children}
-        </div>
-      </div>
-    );
-  }
+  }, [totalPages, currentPage]);
 
   // Google Docs-style A4 Paginated Mode with Single-Instance Page Container
   return (

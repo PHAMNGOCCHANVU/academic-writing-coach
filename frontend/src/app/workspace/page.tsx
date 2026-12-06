@@ -688,9 +688,12 @@ function WorkspaceContent() {
 
   const selectedPaperIds = selectedPapers.map((sp) => sp.cached_paper_id || sp.id);
 
-  const wordCount = editorContent
-    ? editorContent.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().split(/\s+/).filter(Boolean).length
-    : 0;
+  const countWordsFromHtml = (html: string) =>
+    html
+      ? html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().split(/\s+/).filter(Boolean).length
+      : 0;
+
+  const wordCount = countWordsFromHtml(editorContent);
   const pageEstimate = Math.max(1, Math.ceil(wordCount / 350));
 
   if (loading) {
@@ -1100,7 +1103,7 @@ function WorkspaceContent() {
             initialDocument={documentJSON}
             onChange={() => {}}
             onDocumentChange={(document, html) => {
-              handleContentChange(document, html, wordCount);
+              handleContentChange(document, html, countWordsFromHtml(html));
             }}
             placeholder="Bắt đầu viết nội dung nghiên cứu..."
             insertReferenceHtml={insertReferenceHtml}

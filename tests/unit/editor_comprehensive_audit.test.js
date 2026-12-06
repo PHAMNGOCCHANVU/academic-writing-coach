@@ -52,13 +52,13 @@ const testSchema = new Schema({
   marks: {},
 });
 
-test("PaginationPlugin: initializes A4 mode and responds to setMeta mode toggle without polluting history", () => {
+test("PaginationPlugin: initializes standard A4 state without Fluid mode toggle", () => {
   const { createPaginationPlugin, paginationPluginKey } = loadTsModule(
     "frontend/src/components/editor/pagination/PaginationPlugin.ts"
   );
 
-  const plugin = createPaginationPlugin({}, { isA4Mode: true });
-  let state = EditorState.create({
+  const plugin = createPaginationPlugin({});
+  const state = EditorState.create({
     schema: testSchema,
     doc: testSchema.node("doc", null, [
       testSchema.node("paragraph", null, [testSchema.text("Đoạn văn kiểm thử phân trang")]),
@@ -67,24 +67,16 @@ test("PaginationPlugin: initializes A4 mode and responds to setMeta mode toggle 
   });
 
   const initState = paginationPluginKey.getState(state);
-  assert.equal(initState.isA4Mode, true);
   assert.equal(initState.totalPages, 1);
-
-  const tr = state.tr.setMeta(paginationPluginKey, { isA4Mode: false });
-  tr.setMeta("addToHistory", false);
-  state = state.apply(tr);
-
-  const updatedState = paginationPluginKey.getState(state);
-  assert.equal(updatedState.isA4Mode, false);
+  assert.equal(initState.currentPage, 1);
+  assert.equal("isA4Mode" in initState, false);
 });
 
-test("TiptapEditor: must dispatch paginationPluginKey meta when isA4Mode prop changes", () => {
-  const tiptapSrc = readSrc("frontend/src/components/editor/TiptapEditor.tsx");
-  assert.match(
-    tiptapSrc,
-    /paginationPluginKey/,
-    "TiptapEditor.tsx phải import và dispatch setMeta(paginationPluginKey, { isA4Mode }) khi prop isA4Mode thay đổi"
-  );
+test("EditorToolbar & PaginatedView: Fluid mode (Tràn viền) and toggle button are removed", () => {
+  const toolbarSrc = readSrc("frontend/src/components/editor/EditorToolbar.tsx");
+  const paginatedSrc = readSrc("frontend/src/components/editor/PaginatedView.tsx");
+  assert.doesNotMatch(toolbarSrc, /Tràn viền|onToggleA4Mode|isA4Mode/);
+  assert.doesNotMatch(paginatedSrc, /Fluid \/ Pageless Mode|isA4Mode/);
 });
 
 test("TiptapEditor: must guard props sync useEffect against echoing onUpdate back into setContent", () => {

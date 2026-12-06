@@ -154,8 +154,6 @@ type TiptapEditorProps = {
   highlightedSentences?: string[];
   citationSuggestion?: { originalText: string; suggestedText: string } | null;
   onCitationSuggestionApplied?: () => void;
-  isA4Mode?: boolean;
-  onToggleA4Mode?: () => void;
   documentTitle?: string;
   onHeadingsChange?: (headings: HeadingItem[]) => void;
   onPendingDiffCountChange?: (count: number) => void;
@@ -180,18 +178,15 @@ export function TiptapEditor({
   highlightedSentences = [],
   citationSuggestion,
   onCitationSuggestionApplied,
-  isA4Mode,
-  onToggleA4Mode,
   documentTitle,
   onHeadingsChange,
   onPendingDiffCountChange,
 }: TiptapEditorProps) {
   const highlightedKey = useRef("");
-  const [internalA4Mode, setInternalA4Mode] = useState(true);
+  const lastEmittedJSONRef = useRef<string | null>(null);
+  const lastEmittedHTMLRef = useRef<string | null>(null);
   const [pageInfo, setPageInfo] = useState({ current: 1, total: 1 });
   const [pendingDiffCount, setPendingDiffCount] = useState(0);
-  const currentA4Mode = isA4Mode !== undefined ? isA4Mode : internalA4Mode;
-  const toggleA4Mode = onToggleA4Mode || (() => setInternalA4Mode(!internalA4Mode));
 
   const syncHeadingsAndDiffs = useCallback((ed: any) => {
     if (!ed || !ed.state) return;
@@ -270,7 +265,6 @@ export function TiptapEditor({
           return [
             createPaginationPlugin(this.editor, {
               onPageCountChange: handlePageCountChange,
-              isA4Mode: currentA4Mode,
             }),
           ];
         },
@@ -288,6 +282,8 @@ export function TiptapEditor({
     onUpdate: ({ editor }) => {
       const html = editor.getHTML();
       const json = editor.getJSON();
+      lastEmittedJSONRef.current = JSON.stringify(normalizeDocumentToFlat(json));
+      lastEmittedHTMLRef.current = html;
       onChange?.(html);
       onDocumentChange?.(json, html);
       syncHeadingsAndDiffs(editor);
@@ -353,8 +349,12 @@ export function TiptapEditor({
 
     if (initialDocument) {
       const normalized = normalizeDocumentToFlat(initialDocument);
+      const normalizedStr = JSON.stringify(normalized);
+      if (lastEmittedJSONRef.current === normalizedStr) {
+        return;
+      }
       const currentJSON = editor.getJSON();
-      if (JSON.stringify(normalized) !== JSON.stringify(currentJSON)) {
+      if (normalizedStr !== JSON.stringify(currentJSON)) {
         queueMicrotask(() => {
           if (!editor.isDestroyed) {
             editor.commands.setContent(normalized, { emitUpdate: false });
@@ -371,6 +371,9 @@ export function TiptapEditor({
       return;
     }
 
+    if (value && lastEmittedHTMLRef.current === value) {
+      return;
+    }
     const currentHtml = editor.getHTML();
     if (value && value !== currentHtml) {
       queueMicrotask(() => {
@@ -557,15 +560,12 @@ export function TiptapEditor({
         <EditorToolbar
           editor={editor}
           onInsertToc={onInsertToc}
-          isA4Mode={currentA4Mode}
-          onToggleA4Mode={toggleA4Mode}
           pageInfo={pageInfo}
         />
       </div>
 
       {/* Scrollable Canvas for A4 Page (Google Docs-Style Paginated View) */}
       <PaginatedView
-        isA4Mode={currentA4Mode}
         documentTitle={documentTitle}
         editor={editor}
         pageInfo={pageInfo}
