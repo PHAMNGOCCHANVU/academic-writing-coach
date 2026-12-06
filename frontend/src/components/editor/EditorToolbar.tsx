@@ -72,10 +72,10 @@ export function EditorToolbar({
 
   if (!editor) {
     return (
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-border bg-gray-50/50 px-3 py-2">
-        <div className="h-7 w-24 animate-pulse rounded bg-gray-200" />
-        <div className="h-7 w-16 animate-pulse rounded bg-gray-200" />
-        <div className="h-7 w-7 animate-pulse rounded bg-gray-200" />
+      <div className="flex flex-nowrap items-center gap-1.5 border-b border-border bg-gray-50/50 px-3 py-2 overflow-x-auto">
+        <div className="h-7 w-24 animate-pulse rounded bg-gray-200 shrink-0" />
+        <div className="h-7 w-16 animate-pulse rounded bg-gray-200 shrink-0" />
+        <div className="h-7 w-7 animate-pulse rounded bg-gray-200 shrink-0" />
       </div>
     );
   }
@@ -127,7 +127,7 @@ export function EditorToolbar({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-white px-3 py-1.5 text-xs select-none">
+    <div className="flex flex-nowrap items-center gap-1 border-b border-slate-200 bg-white px-3 py-1.5 text-xs select-none overflow-x-auto [&>*]:shrink-0">
       {/* 1. Nhóm Font chữ học thuật */}
       <div className="flex items-center gap-1 mr-1">
         <select
@@ -469,13 +469,15 @@ export function EditorToolbar({
 
       {/* Hiển thị số trang Google Docs style trên khổ A4 */}
       {pageInfo && (
-        <span className="text-[11px] text-slate-700 font-medium px-2 py-0.5 bg-slate-100 rounded-md border border-slate-200 select-none shadow-none">
+        <span className="text-[11px] text-slate-700 font-medium px-2 py-0.5 bg-slate-100 rounded-md border border-slate-200 select-none shadow-none whitespace-nowrap">
           Trang {pageInfo.current} / {pageInfo.total}
         </span>
       )}
 
+      <div className="mx-1 h-4 w-px bg-slate-200" />
+
       {/* 10. Nhóm Undo / Redo */}
-      <div className="ml-auto flex items-center gap-0.5">
+      <div className="flex items-center gap-0.5">
         <Button
           type="button"
           variant="ghost"

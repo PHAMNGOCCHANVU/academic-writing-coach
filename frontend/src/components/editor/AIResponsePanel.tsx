@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   Loader2,
   Sparkles,
@@ -16,21 +16,18 @@ import {
   XCircle,
   ShieldCheck,
   Layers,
-  Copy,
-  Check,
   RotateCcw,
   Quote,
-  Terminal,
-  ChevronDown,
-  ArrowRight,
-  GitPullRequest,
+  Plus,
+  History,
+  SquarePen,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   ApiError,
   agentApi,
   type SuggestionItem,
-  type PipelineEstimateResponse,
   type ProposalData,
   type ApplyProposalResponse,
   type UndoResponse,
@@ -38,7 +35,6 @@ import {
 import type { OutlineNode } from "@/components/outline/OutlineEditor";
 import { useAgentJob } from "@/hooks/useAgentJob";
 import { JobProgress } from "@/components/agents/JobProgress";
-import { DiffViewer } from "@/components/editor/DiffViewer";
 import { ChatDiffViewer } from "@/components/editor/ChatDiffViewer";
 import { ChatMessage, type ChatMessageProps } from "@/components/agents/ChatMessage";
 
@@ -54,6 +50,7 @@ export type AIResponsePanelProps = {
   result?: OutlineNode[] | null;
   defaultActionLabel?: string;
   selectedText?: string;
+  onClearSelectedText?: () => void;
   projectId?: string;
   onClose?: () => void;
   onCreditDeducted?: () => void;
@@ -65,59 +62,202 @@ export type AIResponsePanelProps = {
   onProposalReady?: (proposal: ProposalData) => void;
 };
 
+interface ChatSession {
+  id: string;
+  title: string;
+  updatedAt: string;
+  messages: ChatMessageProps[];
+}
+
+type PendingAction =
+  | { mode: "ask"; action: string; label: string }
+  | { mode: "auto"; label: string }
+  | null;
+
+const ASK_QUICK_ACTIONS = [
+  {
+    action: "explain",
+    slash: "/giaithich",
+    label: "Giải thích thuật ngữ",
+    icon: BookOpen,
+  },
+  {
+    action: "summarize",
+    slash: "/tomtat",
+    label: "Tóm tắt ý chính",
+    icon: FileText,
+  },
+  {
+    action: "academic_rewrite",
+    slash: "/vietlai",
+    label: "Viết lại học thuật",
+    icon: GraduationCap,
+  },
+  {
+    action: "critique",
+    slash: "/phanbien",
+    label: "Phản biện luận cứ",
+    icon: Lightbulb,
+  },
+];
+
+const AUTO_GOAL_TEMPLATES = [
+  {
+    slash: "/tongquan",
+    title: "Soạn thảo Tổng quan nghiên cứu",
+    prompt:
+      "Soạn thảo mục Tổng quan nghiên cứu (Literature Review) tích hợp các nguồn bài báo đã chọn trong thư viện theo chuẩn APA 7.",
+    icon: BookOpen,
+  },
+  {
+    slash: "/trichdan",
+    title: "Thẩm định & Bổ sung trích dẫn",
+    prompt:
+      "Quét toàn bộ bản thảo, phát hiện các luận điểm thiếu trích dẫn và đề xuất bổ sung trích dẫn học thuật thích hợp.",
+    icon: ShieldCheck,
+  },
+  {
+    slash: "/nangcap",
+    title: "Mở rộng & Nâng cấp học thuật",
+    prompt:
+      "Nâng cấp phong cách diễn đạt cho đoạn văn bản đã chọn theo văn phong bài báo khoa học quốc tế, làm rõ luận cứ.",
+    icon: GraduationCap,
+  },
+  {
+    slash: "/dany",
+    title: "Hoàn thiện Dàn ý & Đề mục",
+    prompt:
+      "Phân tích dàn ý hiện tại, bổ sung các tiểu mục còn thiếu và đảm bảo logic phân cấp theo quy chuẩn luận văn.",
+    icon: Layers,
+  },
+];
+
+function createEmptySession(): ChatSession {
+  return {
+    id: `chat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    title: "Đoạn chat mới",
+    updatedAt: new Date().toLocaleTimeString("vi-VN", {
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+    messages: [],
+  };
+}
+
 export function AIResponsePanel({
-  isLoading: initialLoading = false,
   error: initialError = null,
-  title = "AI Academic Coach",
-  description = "Cố vấn phương pháp & kiểm định học thuật",
-  prompt = "",
-  onPromptChange,
-  onGenerate,
-  onApply,
-  result,
-  defaultActionLabel = "Generate",
+  title = "AI Assistant",
   selectedText,
+  onClearSelectedText,
   projectId,
   onClose,
   onCreditDeducted,
-  onApplySuggestion,
   onApplyProposal,
   onUndoProposal,
   onInsertAtCursor,
   onReplaceSelection,
   onProposalReady,
 }: AIResponsePanelProps) {
-  // Mode: "ask" (Quick chat/advice) | "auto" (Multi-Agent Workspace Job)
-  const [panelMode, setPanelMode] = useState<"ask" | "auto">("auto");
+  const storageKey = `awc_ai_chats_${projectId || "default"}`;
 
-  // ── Ask Mode State ──────────────────────────────────────────────────
-  const [customQuestion, setCustomQuestion] = useState("");
-  const [activeAction, setActiveAction] = useState<string | null>(null);
+  // ── Chat Sessions (localStorage) ────────────────────────────────────
+  const [sessions, setSessions] = useState<ChatSession[]>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const raw = window.localStorage.getItem(storageKey);
+        if (raw) {
+          const parsed = JSON.parse(raw) as ChatSession[];
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return parsed;
+          }
+        }
+      } catch {
+        // Ignore storage read errors
+      }
+    }
+    return [createEmptySession()];
+  });
+
+  const [activeSessionId, setActiveSessionId] = useState<string>(
+    () => sessions[0]?.id || createEmptySession().id
+  );
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+
+  const activeSession =
+    sessions.find((s) => s.id === activeSessionId) || sessions[0];
+  const chatMessages = activeSession?.messages || [];
+
+  // Persist sessions to localStorage
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(sessions.slice(0, 30)));
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [sessions, storageKey]);
+
+  const appendMessageToActive = useCallback(
+    (msg: ChatMessageProps) => {
+      setSessions((prev) =>
+        prev.map((s) => {
+          if (s.id !== activeSession?.id) return s;
+          const nextMessages = [...s.messages, msg];
+          const nextTitle =
+            s.messages.length === 0 && msg.role === "user"
+              ? msg.content.slice(0, 36) + (msg.content.length > 36 ? "..." : "")
+              : s.title;
+          return {
+            ...s,
+            title: nextTitle,
+            updatedAt: new Date().toLocaleTimeString("vi-VN", {
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+            messages: nextMessages,
+          };
+        })
+      );
+    },
+    [activeSession?.id]
+  );
+
+  // ── Unified Input & Command Menu State ──────────────────────────────
+  const [inputText, setInputText] = useState("");
+  const [pendingAction, setPendingAction] = useState<PendingAction>(null);
+  const [isCommandMenuOpen, setIsCommandMenuOpen] = useState(false);
   const [isAsking, setIsAsking] = useState(false);
-  const [chatMessages, setChatMessages] = useState<ChatMessageProps[]>([]);
   const [askError, setAskError] = useState<string | null>(initialError);
-
-  // ── Auto Mode State ─────────────────────────────────────────────────
-  const [autoGoalPrompt, setAutoGoalPrompt] = useState("");
   const [disclaimerAccepted, setDisclaimerAccepted] = useState(false);
-  const [isEstimating, setIsEstimating] = useState(false);
-  const [estimate, setEstimate] = useState<PipelineEstimateResponse | null>(null);
 
-  const handleJobCompleted = React.useCallback((completedJob: any) => {
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [chatMessages.length, isAsking]);
+
+  // ── Auto Mode Hook ──────────────────────────────────────────────────
+  const [isProposalPushedToEditor, setIsProposalPushedToEditor] = useState(false);
+
+  const handleJobCompleted = useCallback(() => {
     onCreditDeducted?.();
   }, [onCreditDeducted]);
 
-  const handleProposalApplied = React.useCallback((res: any, proposal: any) => {
-    onCreditDeducted?.();
-    onApplyProposal?.(proposal, res);
-  }, [onCreditDeducted, onApplyProposal]);
+  const handleProposalApplied = useCallback(
+    (res: ApplyProposalResponse, proposal: ProposalData) => {
+      onCreditDeducted?.();
+      onApplyProposal?.(proposal, res);
+    },
+    [onCreditDeducted, onApplyProposal]
+  );
 
-  const handleProposalUndone = React.useCallback((res: any, proposal: any) => {
-    onUndoProposal?.(proposal, res);
-  }, [onUndoProposal]);
-
-  // Hook for Multi-Agent Workspace Jobs
-  const [isProposalPushedToEditor, setIsProposalPushedToEditor] = useState(false);
+  const handleProposalUndone = useCallback(
+    (res: UndoResponse, proposal: ProposalData) => {
+      onUndoProposal?.(proposal, res);
+    },
+    [onUndoProposal]
+  );
 
   const {
     job,
@@ -126,13 +266,9 @@ export function AIResponsePanel({
     isPolling: isJobRunning,
     isApplying,
     isUndoing,
-    isDeciding,
     error: jobError,
     createJob,
     cancelJob,
-    decideOperation,
-    acceptAll,
-    rejectAll,
     applyProposal,
     undoProposal,
     resetJob,
@@ -143,129 +279,167 @@ export function AIResponsePanel({
     onProposalUndone: handleProposalUndone,
   });
 
-  const handlePushProposalToEditor = React.useCallback(() => {
+  const handlePushProposalToEditor = useCallback(() => {
     if (activeProposal) {
       setIsProposalPushedToEditor(true);
       onProposalReady?.(activeProposal);
     }
   }, [activeProposal, onProposalReady]);
 
-  // Load estimate when switching to Auto mode
-  useEffect(() => {
-    if (panelMode === "auto" && !estimate && projectId) {
-      setIsEstimating(true);
-      agentApi
-        .estimatePipeline({ project_id: projectId })
-        .then((res) => setEstimate(res))
-        .catch((err) => console.error("Estimate pipeline error:", err))
-        .finally(() => setIsEstimating(false));
-    }
-  }, [panelMode, projectId, estimate]);
+  // ── Session Controls ────────────────────────────────────────────────
+  const handleNewChat = () => {
+    const newSession = createEmptySession();
+    setSessions((prev) => [newSession, ...prev]);
+    setActiveSessionId(newSession.id);
+    setIsHistoryOpen(false);
+    setAskError(null);
+    setPendingAction(null);
+    setInputText("");
+  };
 
-  // Handle Ask submission
-  const handleAsk = async (action: string, promptText?: string) => {
-    const textToAnalyze = selectedText?.trim() || promptText?.trim() || customQuestion.trim();
+  const handleDeleteSession = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setSessions((prev) => {
+      const remaining = prev.filter((s) => s.id !== id);
+      if (remaining.length === 0) {
+        const fresh = createEmptySession();
+        setActiveSessionId(fresh.id);
+        return [fresh];
+      }
+      if (activeSessionId === id) {
+        setActiveSessionId(remaining[0].id);
+      }
+      return remaining;
+    });
+  };
+
+  // ── Submit Handler (Ask or Auto) ────────────────────────────────────
+  const handleSend = async () => {
+    const trimmedInput = inputText.trim();
+    const trimmedSelection = selectedText?.trim() || "";
+
+    if (pendingAction?.mode === "auto") {
+      const finalPrompt = trimmedInput || trimmedSelection;
+      if (!finalPrompt || !disclaimerAccepted) return;
+
+      appendMessageToActive({
+        role: "user",
+        content: `[Auto: ${pendingAction.label}] ${finalPrompt}`,
+        timestamp: new Date().toLocaleTimeString("vi-VN", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+        actionType: "auto",
+      });
+
+      setInputText("");
+      setPendingAction(null);
+      setIsProposalPushedToEditor(false);
+
+      await createJob({
+        prompt: finalPrompt,
+        mode: "auto",
+        selection: trimmedSelection || undefined,
+        disclaimerAccepted: true,
+      });
+      return;
+    }
+
+    // Ask Mode
+    const action = pendingAction?.mode === "ask" ? pendingAction.action : "custom";
+    const actionLabel = pendingAction?.mode === "ask" ? pendingAction.label : null;
+    const textToAnalyze = trimmedSelection || trimmedInput;
     if (!textToAnalyze) return;
 
-    setActiveAction(action);
+    const displayContent = actionLabel
+      ? `[${actionLabel}] ${trimmedInput || trimmedSelection}`
+      : trimmedInput && trimmedSelection
+      ? `${trimmedInput}\n\n@ "${trimmedSelection.slice(0, 80)}${trimmedSelection.length > 80 ? "..." : ""}"`
+      : textToAnalyze;
+
+    appendMessageToActive({
+      role: "user",
+      content: displayContent,
+      timestamp: new Date().toLocaleTimeString("vi-VN", {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      actionType: action,
+    });
+
+    setInputText("");
+    setPendingAction(null);
     setIsAsking(true);
     setAskError(null);
-
-    // Append user message
-    const userMsg: ChatMessageProps = {
-      role: "user",
-      content: promptText || (action !== "custom" ? `[${action}] ${textToAnalyze}` : textToAnalyze),
-      timestamp: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
-      actionType: action,
-    };
-    setChatMessages((prev) => [...prev, userMsg]);
-    if (promptText || customQuestion) {
-      setCustomQuestion("");
-    }
 
     try {
       const res = await agentApi.askAI({
         selected_text: textToAnalyze,
         action,
-        custom_prompt: promptText || customQuestion,
+        custom_prompt: trimmedInput || undefined,
         project_id: projectId,
       });
 
       let diffData = null;
-      if (selectedText && selectedText.trim()) {
+      if (trimmedSelection) {
         diffData = {
-          original_text: textToAnalyze,
+          original_text: trimmedSelection,
           proposed_text: res.response,
-          tracked_html: `<p><del class="diff-del">${textToAnalyze}</del><ins class="diff-ins">${res.response}</ins></p>`,
+          tracked_html: `<p><del class="diff-del">${trimmedSelection}</del><ins class="diff-ins">${res.response}</ins></p>`,
         };
       }
 
-      const assistantMsg: ChatMessageProps = {
+      appendMessageToActive({
         role: "assistant",
         content: res.response,
-        timestamp: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
+        timestamp: new Date().toLocaleTimeString("vi-VN", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
         creditsCharged: 0,
         tokensUsed: res.tokens_used,
         diffPreview: diffData,
-      };
-      setChatMessages((prev) => [...prev, assistantMsg]);
+      });
       onCreditDeducted?.();
     } catch (err: unknown) {
       const message =
         err instanceof ApiError && err.status === 429
           ? "Tính năng đang trong beta, liên hệ để được cấp thêm quota."
           : err instanceof Error
-            ? err.message
-            : "Không thể kết nối với AI Assistant.";
+          ? err.message
+          : "Không thể kết nối với AI Assistant.";
       setAskError(message);
     } finally {
       setIsAsking(false);
-      setActiveAction(null);
     }
   };
 
-  // Handle starting Auto Agent Job
-  const handleStartAutoJob = async (templatePrompt?: string) => {
-    const finalPrompt = templatePrompt || autoGoalPrompt.trim() || selectedText?.trim();
-    if (!finalPrompt) {
-      return;
+  // ── Command Menu Selection (+ or /) ─────────────────────────────────
+  const handleSelectAskAction = (item: (typeof ASK_QUICK_ACTIONS)[number]) => {
+    setPendingAction({ mode: "ask", action: item.action, label: item.label });
+    if (inputText.trim().startsWith("/")) {
+      setInputText("");
     }
-    if (!disclaimerAccepted) {
-      alert("Vui lòng đồng ý với Tuyên bố Liêm chính Học thuật trước khi khởi chạy Auto.");
-      return;
-    }
-
-    await createJob({
-      prompt: finalPrompt,
-      mode: "auto",
-      selection: selectedText || undefined,
-      disclaimerAccepted: true,
-    });
+    setIsCommandMenuOpen(false);
+    inputRef.current?.focus();
   };
 
-  // Goal templates for quick selection in Auto mode
-  const goalTemplates = [
-    {
-      title: "Soạn thảo Tổng quan nghiên cứu",
-      prompt: "Soạn thảo mục Tổng quan nghiên cứu (Literature Review) tích hợp các nguồn bài báo đã chọn trong thư viện theo chuẩn APA 7.",
-      icon: BookOpen,
-    },
-    {
-      title: "Thẩm định & Bổ sung trích dẫn",
-      prompt: "Quét toàn bộ bản thảo, phát hiện các luận điểm thiếu trích dẫn và đề xuất bổ sung trích dẫn học thuật thích hợp.",
-      icon: ShieldCheck,
-    },
-    {
-      title: "Mở rộng & Nâng cấp học thuật",
-      prompt: "Nâng cấp phong cách diễn đạt cho đoạn văn bản đã chọn theo văn phong bài báo khoa học quốc tế, làm rõ luận cứ.",
-      icon: GraduationCap,
-    },
-    {
-      title: "Hoàn thiện Dàn ý & Đề mục",
-      prompt: "Phân tích dàn ý hiện tại, bổ sung các tiểu mục còn thiếu và đảm bảo logic phân cấp theo quy chuẩn luận văn.",
-      icon: Layers,
-    },
-  ];
+  const handleSelectAutoTemplate = (tpl: (typeof AUTO_GOAL_TEMPLATES)[number]) => {
+    setPendingAction({ mode: "auto", label: tpl.title });
+    setInputText(tpl.prompt);
+    setIsCommandMenuOpen(false);
+    inputRef.current?.focus();
+  };
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const val = e.target.value;
+    setInputText(val);
+    if (val === "/") {
+      setIsCommandMenuOpen(true);
+    } else if (isCommandMenuOpen && !val.startsWith("/")) {
+      // Keep menu open only if opened via '+' or still typing slash command
+    }
+  };
 
   const isBetaQuotaExhausted =
     askError?.toLowerCase().includes("quota") ||
@@ -275,544 +449,495 @@ export function AIResponsePanel({
     askError?.includes("429") ||
     jobError?.includes("429");
 
+  const canSend =
+    !isAsking &&
+    !isJobCreating &&
+    Boolean(inputText.trim() || selectedText?.trim()) &&
+    (pendingAction?.mode !== "auto" || disclaimerAccepted);
+
   return (
-    <aside className="flex h-full flex-col border-l border-border bg-card p-4 shadow-sm overflow-y-auto">
-      {/* Top Header & Close Button */}
-      <div className="mb-3 flex items-start justify-between gap-3 shrink-0">
-        <div>
-          <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
-            <Sparkles className="h-4 w-4 text-slate-900" />
+    <div className="flex h-full flex-col bg-white rounded-xl border border-slate-200 shadow-xl overflow-hidden relative">
+      {/* Top Bar: Title + New Chat, History, Close */}
+      <div className="px-3 py-2.5 border-b border-slate-200 bg-slate-50/80 flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <Sparkles className="h-4 w-4 text-slate-900 shrink-0" />
+          <span className="text-xs font-bold text-slate-900 truncate">
             {title}
-          </h3>
-          <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
+          </span>
         </div>
-        {onClose ? (
-          <Button
+
+        <div className="flex items-center gap-1 shrink-0">
+          <button
             type="button"
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7 text-muted-foreground hover:text-foreground"
-            onClick={onClose}
-            aria-label="Đóng"
+            onClick={handleNewChat}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium text-slate-700 hover:bg-slate-200/70 transition"
+            title="Tạo đoạn chat mới"
           >
-            <X className="h-4 w-4" />
-          </Button>
-        ) : null}
+            <SquarePen className="h-3.5 w-3.5" />
+            <span>Mới</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsHistoryOpen((prev) => !prev)}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition ${
+              isHistoryOpen
+                ? "bg-slate-900 text-white"
+                : "text-slate-700 hover:bg-slate-200/70"
+            }`}
+            title="Lịch sử chat"
+          >
+            <History className="h-3.5 w-3.5" />
+            <span>Lịch sử</span>
+          </button>
+
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition"
+              title="Thoát khung chat"
+              aria-label="Thoát"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Dual-Mode Segmented Tabs (Ask vs Auto) */}
-      <div className="mb-3 flex items-center rounded-lg bg-slate-100 p-1 text-xs shrink-0 border border-slate-200">
-        <button
-          type="button"
-          onClick={() => setPanelMode("auto")}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-md font-medium transition ${
-            panelMode === "auto"
-              ? "bg-white text-slate-900 font-semibold shadow-none border border-slate-200"
-              : "text-slate-600 hover:text-slate-900"
-          }`}
-        >
-          <Zap className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
-          <span>Quy trình Auto (Workspace)</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setPanelMode("ask")}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-md font-medium transition ${
-            panelMode === "ask"
-              ? "bg-white text-slate-900 font-semibold shadow-none border border-slate-200"
-              : "text-slate-600 hover:text-slate-900"
-          }`}
-        >
-          <BookOpen className="h-3.5 w-3.5" />
-          <span>Hỏi đáp (Ask)</span>
-        </button>
-      </div>
-
-      {/* Credit Warning Banner */}
-      {isBetaQuotaExhausted && (
-        <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-800 shrink-0">
-          <div className="flex items-center justify-between">
-            <span className="font-semibold">Tính năng đang trong beta, liên hệ để được cấp thêm quota.</span>
+      {/* History Overlay Drawer */}
+      {isHistoryOpen && (
+        <div className="border-b border-slate-200 bg-slate-50 max-h-56 overflow-y-auto p-2 space-y-1 shrink-0">
+          <div className="px-1.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+            Lịch sử đoạn chat ({sessions.length})
           </div>
+          {sessions.map((s) => (
+            <div
+              key={s.id}
+              onClick={() => {
+                setActiveSessionId(s.id);
+                setIsHistoryOpen(false);
+              }}
+              className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs cursor-pointer transition ${
+                s.id === activeSession?.id
+                  ? "bg-slate-900 text-white"
+                  : "bg-white hover:bg-slate-100 text-slate-800 border border-slate-200"
+              }`}
+            >
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-medium">{s.title}</div>
+                <div
+                  className={`text-[10px] ${
+                    s.id === activeSession?.id ? "text-slate-300" : "text-slate-400"
+                  }`}
+                >
+                  {s.messages.length} tin nhắn • {s.updatedAt}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={(e) => handleDeleteSession(s.id, e)}
+                className={`p-1 rounded hover:bg-red-500/20 transition ${
+                  s.id === activeSession?.id
+                    ? "text-slate-300 hover:text-white"
+                    : "text-slate-400 hover:text-red-600"
+                }`}
+                title="Xóa đoạn chat"
+              >
+                <Trash2 className="h-3 w-3" />
+              </button>
+            </div>
+          ))}
         </div>
       )}
 
-      {/* ========================================================================= */}
-      {/* MODE 1: AUTO MULTI-AGENT WORKSPACE JOB                                    */}
-      {/* ========================================================================= */}
-      {panelMode === "auto" && (
-        <div className="flex flex-col flex-1 space-y-3.5">
-          {/* Active Job Running / Progress Stepper */}
-          {job && (job.status === "running" || job.status === "queued") && (
-            <div className="space-y-2">
-              <JobProgress
-                stages={job.stages}
-                plan={job.plan}
-                currentStatus={job.status}
-                estimatedCredits={job.estimated_credits}
-                actualCredits={job.actual_credits}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={cancelJob}
-                className="w-full text-xs text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200 h-8"
-              >
-                Hủy tác vụ này
-              </Button>
+      {/* Beta Quota Warning */}
+      {isBetaQuotaExhausted && (
+        <div className="mx-3 mt-2.5 rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-800 shrink-0 font-medium">
+          Tính năng đang trong beta, liên hệ để được cấp thêm quota.
+        </div>
+      )}
+
+      {/* Chat Stream */}
+      <div className="flex-1 overflow-y-auto p-3 space-y-3">
+        {chatMessages.length === 0 && !isJobRunning && !activeProposal ? (
+          <div className="h-full flex flex-col items-center justify-center text-center px-4 py-8 text-xs text-slate-500">
+            <div className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center mb-2.5">
+              <Sparkles className="h-4 w-4 text-slate-700" />
             </div>
-          )}
+            <p className="font-semibold text-slate-800 mb-1">
+              Trợ lý Viết Học Thuật
+            </p>
+            <p className="text-[11px] leading-relaxed max-w-[260px]">
+              Đặt câu hỏi trực tiếp, tô đen văn bản chọn <strong>Hỏi AI</strong>, hoặc bấm{" "}
+              <kbd className="px-1 py-0.5 bg-slate-100 border border-slate-200 rounded text-[10px]">+</kbd>{" "}
+              / gõ{" "}
+              <kbd className="px-1 py-0.5 bg-slate-100 border border-slate-200 rounded text-[10px]">/</kbd>{" "}
+              để chọn tác vụ nhanh &amp; mẫu Auto.
+            </p>
+          </div>
+        ) : (
+          chatMessages.map((msg, idx) => (
+            <ChatMessage
+              key={idx}
+              {...msg}
+              onInsertAtCursor={onInsertAtCursor}
+              onReplaceSelection={onReplaceSelection}
+              onPushDiffToEditor={(trackedHtml) => {
+                onReplaceSelection?.(trackedHtml);
+              }}
+              onRefinePrompt={(refineText) => {
+                setInputText(refineText);
+                inputRef.current?.focus();
+              }}
+            />
+          ))
+        )}
 
-          {/* Executive Summary & Track Changes Master Controls */}
-          {activeProposal && (
-            <div className="space-y-3.5">
-              {/* Step 1: Chat Diff Preview Card */}
-              {!isProposalPushedToEditor && activeProposal.status === "pending" && (
-                <ChatDiffViewer
-                  proposedText={activeProposal.tracked_html || ""}
-                  trackedHtml={activeProposal.tracked_html}
-                  targetSectionTitle={activeProposal.target_section_id || undefined}
-                  onReplace={handlePushProposalToEditor}
-                  onReject={() => rejectAll(activeProposal.proposal_id)}
-                />
-              )}
+        {isAsking && (
+          <div className="flex items-center gap-2 p-2.5 bg-slate-50 rounded-md text-xs text-slate-700 border border-slate-200">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-900" />
+            <span>AI Coach đang suy nghĩ và tra cứu...</span>
+          </div>
+        )}
 
-              {/* Status Header Card */}
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 shadow-none">
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-800 border border-slate-200">
-                    <Sparkles className="h-3 w-3 text-slate-900" />
-                    {activeProposal.status === "applied"
-                      ? "Đã áp dụng vào bài viết"
-                      : activeProposal.status === "rejected"
-                      ? "Đã từ chối đề xuất"
-                      : "Đã đánh dấu Track Changes"}
-                  </span>
-                  <span className="text-[10px] text-muted-foreground font-mono">
-                    v{activeProposal.base_version}
-                  </span>
-                </div>
+        {/* Active Auto Job Progress */}
+        {job && (job.status === "running" || job.status === "queued") && (
+          <div className="space-y-2">
+            <JobProgress
+              stages={job.stages}
+              plan={job.plan}
+              currentStatus={job.status}
+              estimatedCredits={job.estimated_credits}
+              actualCredits={job.actual_credits}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={cancelJob}
+              className="w-full text-xs text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200 h-8"
+            >
+              Hủy tác vụ này
+            </Button>
+          </div>
+        )}
 
-                <h4 className="text-xs font-bold text-gray-950 mb-1">
-                  Bản thảo đã được cập nhật trực tiếp vào Editor
-                </h4>
-                <p className="text-[11px] text-muted-foreground leading-relaxed">
-                  Toàn bộ các đề mục và nội dung theo Dàn ý học thuật đã được tích hợp trực quan trên trình soạn thảo bên trái.
-                </p>
+        {/* Active Auto Proposal */}
+        {activeProposal && (
+          <div className="space-y-2.5">
+            {!isProposalPushedToEditor && activeProposal.status === "pending" && (
+              <ChatDiffViewer
+                proposedText={activeProposal.tracked_html || ""}
+                trackedHtml={activeProposal.tracked_html}
+                targetSectionTitle={activeProposal.target_section_id || undefined}
+                onReplace={handlePushProposalToEditor}
+                onReject={() => rejectAllFallback(activeProposal.proposal_id)}
+              />
+            )}
 
-                {/* Metrics Row */}
-                <div className="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-slate-200">
-                  <div className="bg-white rounded-lg p-2 border border-slate-200 flex items-center gap-2">
-                    <div className="h-7 w-7 rounded-md bg-emerald-50 flex items-center justify-center shrink-0 border border-emerald-100">
-                      <FileText className="h-3.5 w-3.5 text-emerald-600" />
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-muted-foreground font-medium">Từ ngữ soạn thảo</div>
-                      <div className="text-xs font-bold text-gray-900">
-                        ~{activeProposal.summary?.composed_words ?? "Đầy đủ"} từ
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="bg-white rounded-lg p-2 border border-slate-200 flex items-center gap-2">
-                    <div className="h-7 w-7 rounded-md bg-blue-50 flex items-center justify-center shrink-0 border border-blue-100">
-                      <BookOpen className="h-3.5 w-3.5 text-blue-600" />
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-muted-foreground font-medium">Tài liệu trích dẫn</div>
-                      <div className="text-xs font-bold text-gray-900">
-                        {activeProposal.summary?.sources_count ?? (activeProposal.summary?.source_refs?.length ?? 0)} nguồn
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Source References Pills */}
-                {activeProposal.summary?.source_refs && activeProposal.summary.source_refs.length > 0 && (
-                  <div className="mt-2.5">
-                    <div className="text-[10px] font-semibold text-muted-foreground mb-1">
-                      Nguồn trích dẫn học thuật đã tích hợp:
-                    </div>
-                    <div className="flex flex-wrap gap-1">
-                      {activeProposal.summary.source_refs.map((ref, idx) => (
-                        <span
-                          key={idx}
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white border border-gray-200 text-[10px] text-gray-700 font-mono"
-                        >
-                          <Quote className="h-2.5 w-2.5 text-blue-500" />
-                          {ref}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Visual Guide Box */}
-                {activeProposal.status !== "applied" && activeProposal.status !== "rejected" && (
-                  <div className="mt-3 rounded-xl bg-amber-50/70 border border-amber-200/80 p-2.5 text-[11px] text-amber-900 space-y-1.5">
-                    <div className="font-semibold flex items-center gap-1.5 text-amber-950">
-                      <Lightbulb className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                      Hướng dẫn xem & duyệt trực quan:
-                    </div>
-                    <div className="flex items-center gap-2 text-[10.5px]">
-                      <span className="inline-block px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold border border-emerald-300">
-                        + Chữ xanh lục
-                      </span>
-                      <span>Nội dung mới do Agent viết</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-[10.5px]">
-                      <span className="inline-block px-1.5 py-0.5 rounded bg-red-100 text-red-800 line-through font-semibold border border-red-300">
-                        - Chữ đỏ gạch
-                      </span>
-                      <span>Nội dung cũ được thay thế</span>
-                    </div>
-                    <p className="text-[10px] text-amber-800/90 pt-0.5 italic">
-                      * Bạn có thể bấm vào từng đoạn trong bài viết để Chấp nhận/Bỏ qua, hoặc duyệt toàn bài bằng 2 nút bên dưới.
-                    </p>
-                  </div>
-                )}
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white border border-slate-200 text-[11px] font-semibold text-slate-800">
+                  <Sparkles className="h-3 w-3" />
+                  {activeProposal.status === "applied"
+                    ? "Đã áp dụng vào bài viết"
+                    : activeProposal.status === "rejected"
+                    ? "Đã từ chối đề xuất"
+                    : "Đã đánh dấu Track Changes"}
+                </span>
+                <span className="text-[10px] text-slate-400 font-mono">
+                  v{activeProposal.base_version}
+                </span>
               </div>
 
-              {/* Master Action Buttons */}
-              {activeProposal.status !== "applied" && activeProposal.status !== "rejected" ? (
-                <div className="space-y-2">
+              {activeProposal.summary?.source_refs &&
+                activeProposal.summary.source_refs.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {activeProposal.summary.source_refs.map((ref, idx) => (
+                      <span
+                        key={idx}
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] text-slate-700 font-mono"
+                      >
+                        <Quote className="h-2.5 w-2.5 text-blue-500" />
+                        {ref}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+              {activeProposal.status !== "applied" &&
+              activeProposal.status !== "rejected" ? (
+                <div className="flex gap-1.5 pt-1">
                   <Button
                     type="button"
-                    onClick={() => applyProposal(activeProposal.proposal_id, { action: "accept_all" })}
+                    size="sm"
+                    onClick={() =>
+                      applyProposal(activeProposal.proposal_id, {
+                        action: "accept_all",
+                      })
+                    }
                     disabled={isApplying}
-                    className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 shadow-sm transition"
+                    className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] h-7"
                   >
                     {isApplying ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        <span>Đang lưu bản thảo hoàn chỉnh...</span>
-                      </>
+                      <Loader2 className="h-3 w-3 animate-spin mr-1" />
                     ) : (
-                      <>
-                        <CheckCircle2 className="h-4 w-4" />
-                        <span>Chấp nhận tất cả vào bài viết</span>
-                      </>
+                      <CheckCircle2 className="h-3 w-3 mr-1" />
                     )}
+                    Chấp nhận tất cả
                   </Button>
-
                   <Button
                     type="button"
+                    size="sm"
                     variant="outline"
-                    onClick={() => applyProposal(activeProposal.proposal_id, { action: "reject_all" })}
+                    onClick={() =>
+                      applyProposal(activeProposal.proposal_id, {
+                        action: "reject_all",
+                      })
+                    }
                     disabled={isApplying}
-                    className="w-full border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 font-medium py-2 rounded-xl text-xs flex items-center justify-center gap-1.5 transition"
+                    className="border-red-200 text-red-600 hover:bg-red-50 text-[11px] h-7"
                   >
-                    <XCircle className="h-4 w-4" />
-                    <span>Từ chối & Khôi phục bản gốc</span>
+                    <XCircle className="h-3 w-3 mr-1" />
+                    Từ chối
                   </Button>
                 </div>
               ) : activeProposal.status === "applied" ? (
-                <div className="space-y-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => undoProposal(activeProposal.proposal_id)}
-                    disabled={isUndoing}
-                    className="w-full border-gray-300 text-gray-700 hover:bg-gray-100 font-medium py-2 rounded-xl text-xs flex items-center justify-center gap-1.5 transition"
-                  >
-                    {isUndoing ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <RotateCcw className="h-3.5 w-3.5" />
-                    )}
-                    <span>Hoàn tác thay đổi này</span>
-                  </Button>
-                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => undoProposal(activeProposal.proposal_id)}
+                  disabled={isUndoing}
+                  className="w-full text-[11px] h-7"
+                >
+                  {isUndoing ? (
+                    <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                  ) : (
+                    <RotateCcw className="h-3 w-3 mr-1" />
+                  )}
+                  Hoàn tác thay đổi
+                </Button>
               ) : null}
 
-              {/* Reset button to start new task */}
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 onClick={resetJob}
-                className="w-full text-xs text-muted-foreground hover:text-foreground h-8"
+                className="w-full text-[11px] text-slate-500 hover:text-slate-900 h-6"
               >
-                <RotateCcw className="h-3 w-3 mr-1" /> Tạo yêu cầu Auto mới
+                <RotateCcw className="h-3 w-3 mr-1" /> Đóng kết quả Auto
               </Button>
             </div>
-          )}
+          </div>
+        )}
 
-          {/* Job Error Display */}
-          {jobError && (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 flex items-start gap-2">
-              <AlertCircle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
-              <div className="flex-1">
-                <p className="font-semibold">Thông báo quy trình</p>
-                <p className="mt-0.5 leading-relaxed">{jobError}</p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={resetJob}
-                  className="mt-2 h-7 text-xs border-red-300 text-red-700 hover:bg-red-100"
-                >
-                  Thử lại
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {/* New Job Setup Form (Shown when no active job or proposal) */}
-          {!isJobRunning && !activeProposal && (
-            <div className="space-y-3.5">
-              {/* Selected Text context card if available */}
-              {selectedText && (
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs">
-                  <div className="flex justify-between items-center mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-900">
-                    <span>Đoạn văn bản trọng tâm</span>
-                    <span className="text-muted-foreground">{selectedText.length} ký tự</span>
-                  </div>
-                  <p className="line-clamp-3 italic text-[11px] text-foreground border-l-2 border-slate-900 pl-2">
-                    &quot;{selectedText}&quot;
-                  </p>
-                </div>
-              )}
-
-              {/* Goal Input Area */}
-              <div>
-                <label className="text-xs font-semibold text-foreground mb-1 block">
-                  Mục tiêu công việc bạn muốn Agent thực hiện:
-                </label>
-                <textarea
-                  value={autoGoalPrompt}
-                  onChange={(e) => setAutoGoalPrompt(e.target.value)}
-                  placeholder="Ví dụ: Soạn thảo phần Tổng quan nghiên cứu dựa trên 5 bài báo đã chọn, bổ sung trích dẫn chuẩn APA 7..."
-                  rows={3}
-                  className="w-full rounded-md border border-slate-200 bg-white p-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-slate-900 transition"
-                />
-              </div>
-
-              {/* Quick Goal Templates */}
-              <div>
-                <span className="text-[11px] font-medium text-muted-foreground mb-1.5 block">
-                  Hoặc chọn mẫu nhiệm vụ học thuật:
-                </span>
-                <div className="space-y-1.5">
-                  {goalTemplates.map((tpl, idx) => {
-                    const Icon = tpl.icon;
-                    return (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => {
-                          setAutoGoalPrompt(tpl.prompt);
-                        }}
-                        className="w-full text-left p-2 rounded-md border border-slate-200 bg-white hover:border-slate-400 hover:bg-slate-50 text-xs transition flex items-center justify-between group"
-                      >
-                        <div className="flex items-center gap-2">
-                          <Icon className="h-3.5 w-3.5 text-slate-700 shrink-0" />
-                          <span className="font-medium text-slate-900 group-hover:text-slate-900">
-                            {tpl.title}
-                          </span>
-                        </div>
-                        <ArrowRight className="h-3 w-3 text-slate-400 group-hover:text-slate-900 shrink-0 transition" />
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Integrity Disclaimer */}
-              <div className="rounded-md border border-amber-200 bg-amber-50/60 p-3 text-xs">
-                <label className="flex items-start gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={disclaimerAccepted}
-                    onChange={(e) => setDisclaimerAccepted(e.target.checked)}
-                    className="h-3.5 w-3.5 rounded border-amber-400 text-slate-900 focus:ring-0 mt-0.5 accent-slate-900"
-                  />
-                  <span className="text-[11px] text-amber-900 leading-snug">
-                    Tôi cam kết kiểm tra lại toàn bộ dẫn chứng, nguồn tài liệu và chịu trách nhiệm liêm chính về nội dung học thuật trước khi áp dụng.
-                  </span>
-                </label>
-              </div>
-
-              {/* Run Button */}
-              <Button
+        {/* Errors */}
+        {askError && (
+          <div className="rounded-md border border-red-200 bg-red-50 p-2 text-xs text-red-700">
+            {askError}
+          </div>
+        )}
+        {jobError && (
+          <div className="rounded-md border border-red-200 bg-red-50 p-2.5 text-xs text-red-700 flex items-start gap-2">
+            <AlertCircle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
+            <div className="flex-1">
+              <p>{jobError}</p>
+              <button
                 type="button"
-                onClick={() => handleStartAutoJob()}
-                disabled={
-                  isJobCreating ||
-                  !disclaimerAccepted ||
-                  (!autoGoalPrompt.trim() && !selectedText?.trim())
-                }
-                className="w-full bg-slate-900 hover:bg-slate-800 text-white font-medium py-2 rounded-md text-xs flex items-center justify-center gap-2 shadow-none disabled:opacity-50 transition"
+                onClick={resetJob}
+                className="mt-1 underline text-[11px] font-medium"
               >
-                {isJobCreating ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Đang lập kế hoạch & khởi chạy...</span>
-                  </>
-                ) : (
-                  <>
-                    <Zap className="h-4 w-4 fill-current text-amber-300" />
-                    <span>Khởi chạy quy trình Auto</span>
-                  </>
-                )}
-              </Button>
+                Thử lại
+              </button>
             </div>
-          )}
-        </div>
-      )}
+          </div>
+        )}
 
-      {/* ========================================================================= */}
-      {/* MODE 2: ASK MODE (Interactive Chat & Quick Socratic Tools)                */}
-      {/* ========================================================================= */}
-      {panelMode === "ask" && (
-        <div className="flex flex-col flex-1">
-          {/* Selected Quote Card if text is selected */}
-          {selectedText && (
-            <div className="rounded-xl border border-border bg-muted/30 p-2.5 shrink-0 mb-3">
-              <div className="flex justify-between items-center mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-900">
-                <span>Đoạn văn bản được chọn</span>
-                <span className="text-muted-foreground">{selectedText.length} ký tự</span>
-              </div>
-              <blockquote className="border-l-2 border-slate-900 pl-2.5 text-[11px] leading-relaxed text-foreground max-h-24 overflow-y-auto italic">
-                &quot;{selectedText}&quot;
-              </blockquote>
-            </div>
-          )}
+        <div ref={messagesEndRef} />
+      </div>
 
-          {/* Quick Action Pills (4 Buttons) */}
-          <div className="mb-3 shrink-0">
-            <div className="text-xs font-semibold text-foreground mb-1.5 flex justify-between items-center">
-              <span>Tác vụ cố vấn nhanh</span>
-              <span className="text-[10px] font-medium text-slate-700 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded">
-                Beta quota
+      {/* Input Area + Popover Menu (+ / /) */}
+      <div className="border-t border-slate-200 bg-white p-2.5 shrink-0 relative">
+        {/* Popover Menu for '+' or '/' */}
+        {isCommandMenuOpen && (
+          <div className="absolute bottom-full left-2.5 right-2.5 mb-2 bg-white border border-slate-200 rounded-lg shadow-lg p-2 z-30 max-h-72 overflow-y-auto space-y-2">
+            <div className="flex items-center justify-between px-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                Tác vụ cố vấn nhanh (Ask)
               </span>
+              <button
+                type="button"
+                onClick={() => setIsCommandMenuOpen(false)}
+                className="text-slate-400 hover:text-slate-700"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
             </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={() => handleAsk("explain")}
-                disabled={isAsking || (!selectedText && !customQuestion)}
-                className={`flex items-center gap-1.5 rounded-md border p-2 text-left text-xs font-medium transition ${
-                  activeAction === "explain" && isAsking
-                    ? "border-slate-900 bg-slate-50 text-slate-900"
-                    : "border-slate-200 bg-white hover:border-slate-400 hover:bg-slate-50 text-slate-800"
-                } disabled:opacity-50`}
-              >
-                <BookOpen className="h-3.5 w-3.5 text-slate-700 shrink-0" />
-                <span className="truncate">Giải thích thuật ngữ</span>
-              </button>
+            <div className="grid grid-cols-2 gap-1">
+              {ASK_QUICK_ACTIONS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.action}
+                    type="button"
+                    onClick={() => handleSelectAskAction(item)}
+                    className="flex items-center gap-1.5 p-1.5 rounded-md border border-slate-200 hover:border-slate-400 hover:bg-slate-50 text-left text-[11px] font-medium text-slate-800 transition"
+                  >
+                    <Icon className="h-3.5 w-3.5 text-slate-700 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-              <button
-                type="button"
-                onClick={() => handleAsk("summarize")}
-                disabled={isAsking || (!selectedText && !customQuestion)}
-                className={`flex items-center gap-1.5 rounded-md border p-2 text-left text-xs font-medium transition ${
-                  activeAction === "summarize" && isAsking
-                    ? "border-slate-900 bg-slate-50 text-slate-900"
-                    : "border-slate-200 bg-white hover:border-slate-400 hover:bg-slate-50 text-slate-800"
-                } disabled:opacity-50`}
-              >
-                <FileText className="h-3.5 w-3.5 text-slate-700 shrink-0" />
-                <span className="truncate">Tóm tắt ý chính</span>
-              </button>
+            <div className="h-px bg-slate-100" />
 
-              <button
-                type="button"
-                onClick={() => handleAsk("academic_rewrite")}
-                disabled={isAsking || (!selectedText && !customQuestion)}
-                className={`flex items-center gap-1.5 rounded-md border p-2 text-left text-xs font-medium transition ${
-                  activeAction === "academic_rewrite" && isAsking
-                    ? "border-slate-900 bg-slate-50 text-slate-900"
-                    : "border-slate-200 bg-white hover:border-slate-400 hover:bg-slate-50 text-slate-800"
-                } disabled:opacity-50`}
-              >
-                <GraduationCap className="h-3.5 w-3.5 text-slate-700 shrink-0" />
-                <span className="truncate">Viết lại học thuật</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleAsk("critique")}
-                disabled={isAsking || (!selectedText && !customQuestion)}
-                className={`flex items-center gap-1.5 rounded-md border p-2 text-left text-xs font-medium transition ${
-                  activeAction === "critique" && isAsking
-                    ? "border-slate-900 bg-slate-50 text-slate-900"
-                    : "border-slate-200 bg-white hover:border-slate-400 hover:bg-slate-50 text-slate-800"
-                } disabled:opacity-50`}
-              >
-                <Lightbulb className="h-3.5 w-3.5 text-slate-700 shrink-0" />
-                <span className="truncate">Phản biện luận cứ</span>
-              </button>
+            <div className="px-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1">
+              <Zap className="h-3 w-3 text-amber-500 fill-amber-500" />
+              <span>Mẫu nhiệm vụ Auto</span>
+            </div>
+            <div className="space-y-1">
+              {AUTO_GOAL_TEMPLATES.map((tpl) => {
+                const Icon = tpl.icon;
+                return (
+                  <button
+                    key={tpl.slash}
+                    type="button"
+                    onClick={() => handleSelectAutoTemplate(tpl)}
+                    className="w-full flex items-center justify-between gap-2 p-1.5 rounded-md border border-slate-200 hover:border-slate-400 hover:bg-slate-50 text-left text-[11px] font-medium text-slate-800 transition"
+                  >
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Icon className="h-3.5 w-3.5 text-slate-700 shrink-0" />
+                      <span className="truncate">{tpl.title}</span>
+                    </div>
+                    <span className="text-[10px] font-mono text-slate-400 shrink-0">
+                      {tpl.slash}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
+        )}
 
-          {/* Chat Messages Stream */}
-          <div className="flex-1 space-y-3 overflow-y-auto mb-3 pr-1">
-            {chatMessages.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/50 p-4 text-center text-xs text-slate-500">
-                <Lightbulb className="h-4 w-4 mx-auto mb-1 text-slate-400" />
-                Chọn đoạn văn trong editor hoặc đặt câu hỏi học thuật trực tiếp dưới đây để nhận hướng dẫn.
-              </div>
-            ) : (
-              chatMessages.map((msg, idx) => (
-                <ChatMessage
-                  key={idx}
-                  {...msg}
-                  onInsertAtCursor={onInsertAtCursor}
-                  onReplaceSelection={onReplaceSelection}
-                  onPushDiffToEditor={(trackedHtml) => {
-                    onReplaceSelection?.(trackedHtml);
-                  }}
-                  onRefinePrompt={(refineText) => {
-                    handleAsk("custom", refineText);
-                  }}
-                />
-              ))
+        {/* Selected Text Chip (@...) & Pending Action Tag */}
+        {(selectedText?.trim() || pendingAction) && (
+          <div className="flex flex-wrap items-center gap-1.5 mb-2">
+            {selectedText?.trim() && (
+              <span className="inline-flex items-center gap-1 max-w-[230px] px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] text-slate-800 font-medium">
+                <span className="truncate">
+                  @{selectedText.trim()}
+                </span>
+                {onClearSelectedText && (
+                  <button
+                    type="button"
+                    onClick={onClearSelectedText}
+                    className="text-slate-400 hover:text-slate-900 shrink-0"
+                    title="Bỏ đoạn văn đã chọn"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+              </span>
             )}
-            {isAsking && (
-              <div className="flex items-center gap-2 p-3 bg-slate-50 rounded-md text-xs text-slate-700 border border-slate-200">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-900" />
-                <span>AI Coach đang suy nghĩ và tra cứu...</span>
-              </div>
+
+            {pendingAction && (
+              <span
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border ${
+                  pendingAction.mode === "auto"
+                    ? "bg-amber-50 text-amber-900 border-amber-200"
+                    : "bg-slate-900 text-white border-slate-900"
+                }`}
+              >
+                {pendingAction.mode === "auto" && (
+                  <Zap className="h-3 w-3 text-amber-500 fill-amber-500 shrink-0" />
+                )}
+                <span className="truncate max-w-[180px]">{pendingAction.label}</span>
+                <button
+                  type="button"
+                  onClick={() => setPendingAction(null)}
+                  className="opacity-70 hover:opacity-100 shrink-0"
+                  title="Bỏ tác vụ"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
             )}
           </div>
+        )}
 
-          {/* Ask Error */}
-          {askError && (
-            <div className="mb-2 rounded-md border border-red-200 bg-red-50 p-2 text-xs text-red-700">
-              {askError}
-            </div>
-          )}
-
-          {/* Input Box */}
-          <div className="shrink-0 flex gap-2">
+        {/* Inline Integrity Disclaimer when Auto mode is active */}
+        {pendingAction?.mode === "auto" && !disclaimerAccepted && (
+          <label className="flex items-start gap-1.5 mb-2 p-2 rounded-md border border-amber-200 bg-amber-50/70 text-[10.5px] text-amber-900 cursor-pointer">
             <input
-              type="text"
-              value={customQuestion}
-              onChange={(e) => setCustomQuestion(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && customQuestion.trim() && !isAsking) {
-                  handleAsk("custom", customQuestion);
-                }
-              }}
-              placeholder="Hỏi AI Coach về văn phong, trích dẫn..."
-              className="flex-1 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-slate-900"
+              type="checkbox"
+              checked={disclaimerAccepted}
+              onChange={(e) => setDisclaimerAccepted(e.target.checked)}
+              className="h-3.5 w-3.5 rounded border-amber-400 mt-0.5 accent-slate-900 shrink-0"
             />
-            <Button
-              type="button"
-              size="icon"
-              onClick={() => handleAsk("custom", customQuestion)}
-              disabled={isAsking || !customQuestion.trim()}
-              className="h-8 w-8 rounded-md bg-slate-900 hover:bg-slate-800 text-white shrink-0"
-            >
-              <Send className="h-3.5 w-3.5" />
-            </Button>
-          </div>
+            <span>
+              Tôi cam kết kiểm tra lại dẫn chứng &amp; chịu trách nhiệm liêm chính học thuật trước khi áp dụng.
+            </span>
+          </label>
+        )}
+
+        {/* Input Row */}
+        <div className="flex items-end gap-1.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={() => setIsCommandMenuOpen((prev) => !prev)}
+            className={`h-8 w-8 rounded-md shrink-0 ${
+              isCommandMenuOpen ? "bg-slate-900 text-white border-slate-900" : ""
+            }`}
+            title="Chọn tác vụ nhanh hoặc mẫu Auto (+)"
+          >
+            <Plus className="h-4 w-4" />
+          </Button>
+
+          <textarea
+            ref={inputRef}
+            rows={1}
+            value={inputText}
+            onChange={handleInputChange}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && isCommandMenuOpen) {
+                setIsCommandMenuOpen(false);
+                return;
+              }
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                if (canSend) {
+                  handleSend();
+                }
+              }
+            }}
+            placeholder="Hỏi AI hoặc gõ / để chọn tác vụ..."
+            className="flex-1 resize-none rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 max-h-24 overflow-y-auto"
+          />
+
+          <Button
+            type="button"
+            size="icon"
+            onClick={handleSend}
+            disabled={!canSend}
+            className="h-8 w-8 rounded-md bg-slate-900 hover:bg-slate-800 text-white shrink-0 disabled:opacity-50"
+            title="Gửi (Enter)"
+          >
+            <Send className="h-3.5 w-3.5" />
+          </Button>
         </div>
-      )}
-    </aside>
+      </div>
+    </div>
   );
+
+  function rejectAllFallback(proposalId: string) {
+    applyProposal(proposalId, { action: "reject_all" });
+  }
 }
 
 export default AIResponsePanel;

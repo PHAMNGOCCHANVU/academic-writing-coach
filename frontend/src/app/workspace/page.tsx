@@ -139,7 +139,6 @@ function WorkspaceContent() {
   const [liveHeadings, setLiveHeadings] = useState<HeadingItem[]>([]);
   const [editorInstance, setEditorInstance] = useState<Editor | null>(null);
   const [editorPageInfo, setEditorPageInfo] = useState({ current: 1, total: 1 });
-  const [rightPanelTab, setRightPanelTab] = useState<"literature" | "assistant">("literature");
   const [literatureSubTab, setLiteratureSubTab] = useState<"search" | "saved">("search");
 
   // Document Controller manages structured document, versioning, and debounced autosave cleanly
@@ -225,22 +224,61 @@ function WorkspaceContent() {
   const [isCitationModalOpen, setIsCitationModalOpen] = useState(false);
   const [citationSuggestion, setCitationSuggestion] = useState<{ originalText: string; suggestedText: string } | null>(null);
 
-  // Layout states: Resizable columns
-  const [leftWidth, setLeftWidth] = useState(240);
+  // Layout states: Resizable columns (6:17:7 default ratio, center >= 56.7%)
+  const [leftWidth, setLeftWidth] = useState(280);
   const [isLeftCollapsed, setIsLeftCollapsed] = useState(false);
-  const [rightWidth, setRightWidth] = useState(380);
+  const [rightWidth, setRightWidth] = useState(336);
   const [isRightCollapsed, setIsRightCollapsed] = useState(false);
+
+  const leftWidthRef = useRef(leftWidth);
+  const rightWidthRef = useRef(rightWidth);
+  const isLeftCollapsedRef = useRef(isLeftCollapsed);
+  const isRightCollapsedRef = useRef(isRightCollapsed);
+
+  useEffect(() => {
+    leftWidthRef.current = leftWidth;
+  }, [leftWidth]);
+
+  useEffect(() => {
+    rightWidthRef.current = rightWidth;
+  }, [rightWidth]);
+
+  useEffect(() => {
+    isLeftCollapsedRef.current = isLeftCollapsed;
+  }, [isLeftCollapsed]);
+
+  useEffect(() => {
+    isRightCollapsedRef.current = isRightCollapsed;
+  }, [isRightCollapsed]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || window.innerWidth < 768) return;
+    const raf = window.requestAnimationFrame(() => {
+      const w = window.innerWidth;
+      setLeftWidth(Math.max(200, Math.round((w * 6) / 30)));
+      setRightWidth(Math.max(220, Math.round((w * 7) / 30)));
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, []);
 
   const isResizingLeft = useRef(false);
   const isResizingRight = useRef(false);
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
+      const vw = window.innerWidth;
+      // Ensure center editor always occupies >= 56.7% (17/30)
+      const maxSidebarSum = Math.floor(vw * (13 / 30));
+
       if (isResizingLeft.current) {
-        const newWidth = Math.min(Math.max(e.clientX, 200), 420);
+        const currentRight = isRightCollapsedRef.current ? 36 : rightWidthRef.current;
+        const maxLeft = Math.max(200, maxSidebarSum - currentRight);
+        const newWidth = Math.min(Math.max(e.clientX, 200), maxLeft);
         setLeftWidth(newWidth);
       } else if (isResizingRight.current) {
-        const newWidth = Math.min(Math.max(window.innerWidth - e.clientX, 260), 620);
+        const currentLeft = isLeftCollapsedRef.current ? 36 : leftWidthRef.current;
+        const maxRight = Math.max(220, maxSidebarSum - currentLeft);
+        const newWidth = Math.min(Math.max(vw - e.clientX, 220), maxRight);
         setRightWidth(newWidth);
       }
     };
@@ -834,6 +872,19 @@ function WorkspaceContent() {
             {saving ? "Đang lưu..." : "💾 Lưu bài viết"}
           </button>
 
+          <button
+            type="button"
+            onClick={() => setIsAIResponsePanelOpen((prev) => !prev)}
+            className={`p-1.5 rounded-md border transition flex items-center justify-center ${isAIResponsePanelOpen
+                ? "bg-slate-900 text-white border-slate-900"
+                : "bg-white hover:bg-slate-100 text-slate-800 border-slate-200"
+              }`}
+            title="Mở Trợ lý AI"
+            aria-label="Mở Trợ lý AI"
+          >
+            <Sparkles className="w-4 h-4" />
+          </button>
+
           <div className="h-4 w-px bg-slate-200 mx-1" />
 
           <BetaQuotaBadge used={user?.mvp_usage_count} limit={user?.mvp_usage_limit} />
@@ -864,548 +915,519 @@ function WorkspaceContent() {
         </div>
       )}
 
-      {/* Main Workspace Layout */}
-      <div className="flex-1 flex overflow-hidden">
-        {/* Left + Center Wrapper: Toolbar spans across Left Sidebar & Editor */}
-        <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-          <div className="sticky top-0 z-20 w-full border-b border-gray-200 bg-white shadow-2xs shrink-0">
-            <EditorToolbar
-              editor={editorInstance}
-              onInsertToc={handleInsertToc}
-              pageInfo={editorPageInfo}
-            />
-          </div>
-
-          <div className="flex-1 flex overflow-hidden min-h-0">
-            {/* Left Sidebar: Mục lục & ✨AI */}
-            {isLeftCollapsed ? (
-              <div className="w-9 border-r border-slate-200 bg-slate-50 flex flex-col items-center py-3 shrink-0 select-none">
-                <button
-                  type="button"
-                  onClick={() => setIsLeftCollapsed(false)}
-                  className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-md transition"
-                  title="Mở rộng Mục lục (Cột Trái)"
-                >
-                  <PanelLeftOpen className="w-4 h-4" />
-                </button>
-                <span className="mt-8 text-[11px] font-bold text-gray-400 uppercase tracking-widest [writing-mode:vertical-lr] rotate-180">
-                  Mục lục
-                </span>
-              </div>
-            ) : (
-              <aside
-                style={{ width: `${leftWidth}px` }}
-                className="border-r border-gray-200 flex flex-col bg-gray-50/70 shrink-0 relative"
-              >
-                {/* Left Resize Handle */}
-                <div
-                  onMouseDown={startResizingLeft}
-                  className="absolute -right-1 top-0 bottom-0 w-2 cursor-col-resize hover:bg-slate-400 z-20 transition select-none"
-                  title="Kéo sang trái/phải để chỉnh độ rộng Cột Mục lục"
-                />
-                <div className="px-2.5 py-2 flex items-center justify-between border-b border-gray-200 bg-white shrink-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-semibold text-slate-900 px-1.5 py-0.5 rounded bg-slate-100">
-                      Mục lục
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleGenerateOutline}
-                      disabled={generating}
-                      className="text-xs bg-slate-900 text-white px-2 py-0.5 rounded-md hover:bg-slate-800 transition font-medium flex items-center active:scale-95 disabled:opacity-60"
-                      title="Sinh dàn ý tự động bằng AI"
-                    >
-                      {generating ? (
-                        <>
-                          <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin mr-1" />
-                          <span>Đang sinh...</span>
-                        </>
-                      ) : (
-                        <span>✨AI</span>
-                      )}
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsLeftCollapsed(true)}
-                    className="p-1 text-gray-400 hover:text-gray-700 rounded hover:bg-gray-100 transition"
-                    title="Thu gọn Cột Trái"
-                  >
-                    <PanelLeftClose className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                <div className="flex-1 overflow-hidden flex flex-col">
-                  {generating ? (
-                    <div className="py-12 text-center space-y-3 px-3">
-                      <div className="w-7 h-7 border-2 border-slate-900 border-t-transparent rounded-full animate-spin mx-auto" />
-                      <p className="text-xs font-semibold text-slate-900">AI Outline Agent đang xử lý...</p>
-                      <p className="text-[11px] text-gray-500">
-                        Phân tích đề tài &quot;{project?.topic}&quot; và cấu trúc các chương theo chuẩn học thuật.
-                      </p>
-                    </div>
-                  ) : (
-                    <TableOfContentsPanel
-                      headings={liveHeadings}
-                      onHeadingClick={(heading) => {
-                        setScrollToHeadingText(heading.title);
-                      }}
-                    />
-                  )}
-                </div>
-
-                {/* Project Details Footer */}
-                <div className="p-2.5 border-t border-slate-200 bg-white text-xs text-slate-600 shrink-0">
-                  <div className="flex justify-between items-center mb-1">
-                    <span className="text-slate-400">Loại văn bản:</span>
-                    <span className="font-semibold text-slate-800 capitalize">
-                      {project?.document_type?.replace("_", " ")}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center mb-1">
-                    <span className="text-slate-400">Chuẩn trích dẫn:</span>
-                    <span className="font-semibold text-slate-900 uppercase">
-                      {project?.citation_style}
-                    </span>
-                  </div>
-                  {project?.field && (
-                    <div className="flex justify-between items-center">
-                      <span className="text-gray-400">Chuyên ngành:</span>
-                      <span className="font-medium text-gray-800 truncate max-w-[130px]">
-                        {project.field}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </aside>
-            )}
-
-            {/* Center: Interactive Editor Area (Google Docs Style) */}
-            <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-white">
-              <TiptapEditor
-                value={documentHTML}
-                initialDocument={documentJSON}
-                onChange={() => { }}
-                onDocumentChange={(document, html) => {
-                  handleContentChange(document, html, countWordsFromHtml(html));
-                }}
-                placeholder="Bắt đầu viết nội dung nghiên cứu..."
-                insertReferenceHtml={insertReferenceHtml}
-                onReferenceInserted={() => setInsertReferenceHtml(null)}
-                scrollToHeadingText={scrollToHeadingText}
-                onHeadingsChange={setLiveHeadings}
-                onInsertToc={handleInsertToc}
-                hideToolbar
-                onEditorReady={setEditorInstance}
-                onPageInfoChange={setEditorPageInfo}
-                highlightedSentences={citationResult?.missing_claims.map((claim) => claim.sentence) || []}
-                citationSuggestion={citationSuggestion}
-                onCitationSuggestionApplied={() => setCitationSuggestion(null)}
-                onAskAI={(text) => {
-                  setSelectedText(text);
-                  setIsAIResponsePanelOpen(true);
-                  setRightPanelTab("assistant");
-                  if (isRightCollapsed) setIsRightCollapsed(false);
-                }}
-                documentTitle={project?.topic}
-              />
-
-              {/* Academic Workspace Status Bar */}
-              <div className="h-7 border-t border-gray-200 bg-gray-50/90 px-3 flex items-center justify-between text-[11px] text-gray-500 shrink-0 select-none">
-                <div className="flex items-center gap-3">
-                  <span>{wordCount.toLocaleString('vi-VN')} từ</span>
-                  <span className="text-gray-300">•</span>
-                  <span>~{pageEstimate} trang A4</span>
-                  <span className="text-gray-300">•</span>
-                  <span className="text-slate-800 font-medium">Chuẩn {project?.citation_style?.toUpperCase()}</span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <Link
-                    href="/user/profile?tab=ai-log"
-                    target="_blank"
-                    className="flex items-center gap-1 px-2 py-0.5 rounded-md hover:bg-slate-100 text-slate-700 font-medium transition cursor-pointer"
-                    title="Mở Nhật ký sử dụng AI trong trang Quản lý tài khoản"
-                  >
-                    <Terminal className="w-3 h-3 text-slate-700" />
-                    <span>Nhật ký AI</span>
-                    <ExternalLink className="w-2.5 h-2.5 text-slate-400" />
-                  </Link>
-                </div>
-              </div>
-            </main>
-          </div>
+      {/* Main Workspace Layout: Full-width EditorToolbar + 3 Columns (6:17:7) */}
+      <div className="flex-1 flex flex-col overflow-hidden">
+        <div className="sticky top-0 z-20 w-full border-b border-gray-200 bg-white shadow-2xs shrink-0">
+          <EditorToolbar
+            editor={editorInstance}
+            onInsertToc={handleInsertToc}
+            pageInfo={editorPageInfo}
+          />
         </div>
 
-        {/* Right Sidebar: Literature Search & Persistent Selected Papers / AI Assistant */}
-        {isRightCollapsed ? (
-          <div className="hidden md:flex w-9 border-l border-gray-200 bg-gray-50 flex-col items-center py-3 shrink-0 select-none">
-            <button
-              type="button"
-              onClick={() => setIsRightCollapsed(false)}
-              className="p-1.5 text-gray-500 hover:text-slate-900 hover:bg-slate-100 rounded-md transition"
-              title="Mở rộng Tài liệu & AI Assistant (Cột Phải)"
+        <div className="flex-1 flex overflow-hidden min-h-0">
+          {/* Left Sidebar: Mục lục & ✨AI */}
+          {isLeftCollapsed ? (
+            <div className="w-9 border-r border-slate-200 bg-slate-50 flex flex-col items-center py-3 shrink-0 select-none">
+              <button
+                type="button"
+                onClick={() => setIsLeftCollapsed(false)}
+                className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-md transition"
+                title="Mở rộng Mục lục (Cột Trái)"
+              >
+                <PanelLeftOpen className="w-4 h-4" />
+              </button>
+              <span className="mt-8 text-[11px] font-bold text-gray-400 uppercase tracking-widest [writing-mode:vertical-lr] rotate-180">
+                Mục lục
+              </span>
+            </div>
+          ) : (
+            <aside
+              style={{ width: `${leftWidth}px` }}
+              className="border-r border-gray-200 flex flex-col bg-gray-50/70 shrink-0 relative"
             >
-              <PanelRightOpen className="w-4 h-4" />
-            </button>
-            <span className="mt-8 text-[11px] font-bold text-gray-400 uppercase tracking-widest [writing-mode:vertical-lr] rotate-180">
-              Tài liệu & AI
-            </span>
-          </div>
-        ) : (
-          <aside
-            style={{ width: `${rightWidth}px` }}
-            className="hidden md:flex flex-col border-l border-gray-200 bg-gray-50/70 shrink-0 relative"
-          >
-            {/* Right Resize Handle */}
-            <div
-              onMouseDown={startResizingRight}
-              className="absolute -left-1 top-0 bottom-0 w-2 cursor-col-resize hover:bg-slate-400 z-20 transition select-none"
-              title="Kéo sang trái/phải để chỉnh độ rộng Cột Tài liệu"
-            />
-            <div className="flex shrink-0 border-b border-gray-200 bg-white p-2 items-center">
-              <button
-                type="button"
-                onClick={() => setRightPanelTab("literature")}
-                className={`flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition ${rightPanelTab === "literature" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
-                  }`}
-              >
-                Tài liệu ({selectedPapers.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setRightPanelTab("assistant")}
-                className={`flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition ${rightPanelTab === "assistant" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
-                  }`}
-              >
-                AI Assistant
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsRightCollapsed(true)}
-                className="p-1.5 text-gray-400 hover:text-gray-700 rounded hover:bg-gray-100 transition ml-1"
-                title="Thu gọn Cột Phải"
-              >
-                <PanelRightClose className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              {rightPanelTab === "literature" ? (
-                <>
-                  {/* Sub-tabs: Tìm kiếm học thuật vs Tài liệu đề tài */}
-                  <div className="flex border-b border-gray-200 bg-gray-100/70 p-1.5 gap-1 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setLiteratureSubTab("search")}
-                      className={`flex-1 py-1.5 px-2 rounded-md font-medium flex items-center justify-center gap-1.5 transition ${literatureSubTab === "search" ? "bg-white text-slate-900 border border-slate-200 font-semibold" : "text-slate-600 hover:bg-slate-200/60"
-                        }`}
-                    >
-                      <Search className="w-3.5 h-3.5" />
-                      <span>Tìm kiếm học thuật</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setLiteratureSubTab("saved")}
-                      className={`flex-1 py-1.5 px-2 rounded-md font-medium flex items-center justify-center gap-1.5 transition ${literatureSubTab === "saved" ? "bg-white text-slate-900 border border-slate-200 font-semibold" : "text-slate-600 hover:bg-slate-200/60"
-                        }`}
-                    >
-                      <BookOpen className="w-3.5 h-3.5" />
-                      <span>Tài liệu đề tài ({selectedPapers.length})</span>
-                    </button>
-                  </div>
-
-                  {literatureSubTab === "search" ? (
-                    <>
-                      <SearchFilters
-                        query={literatureQuery}
-                        filters={literatureFilters}
-                        onQueryChange={setLiteratureQuery}
-                        onFiltersChange={setLiteratureFilters}
-                        onSearch={handleSearchLiterature}
-                        loading={literatureLoading}
-                        hasSearched={submittedLiteratureQuery.length > 0}
-                        hasResults={literaturePapers.length > 0}
-                      />
-
-                      {/* Huy hiệu hiển thị trạng thái Cache 48h vs Tìm mới */}
-                      {searchModeBadge ? (
-                        <div className="mx-3 mt-2">
-                          <span
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium border ${searchModeBadge.isCache
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                : "bg-blue-50 text-blue-700 border-blue-200"
-                              }`}
-                          >
-                            {searchModeBadge.text}
-                          </span>
-                        </div>
-                      ) : null}
-
-                      {expandedQueries && expandedQueries.length > 0 ? (
-                        <div className="mx-3 mt-2 rounded-md border border-slate-200 bg-slate-50 p-2.5 text-xs">
-                          <div className="font-semibold text-slate-900 mb-1.5 flex items-center gap-1.5">
-                            <Sparkles className="w-3.5 h-3.5 text-slate-800" />
-                            <span>Từ khóa học thuật đã mở rộng:</span>
-                          </div>
-                          <div className="flex flex-wrap gap-1.5">
-                            {expandedQueries.map((eq, idx) => (
-                              <span
-                                key={idx}
-                                className="bg-white border border-slate-200 text-slate-800 px-2 py-0.5 rounded-md text-[11px] font-medium"
-                              >
-                                {eq}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      ) : null}
-
-                      {literatureError ? (
-                        <div className="m-3 rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-                          {literatureError}
-                        </div>
-                      ) : null}
-
-                      <LiteratureList
-                        papers={literaturePapers}
-                        loading={literatureLoading}
-                        error={literatureError}
-                        selectedPaperId={selectedPaper?.id}
-                        selectedPaperIds={selectedPaperIds}
-                        selectingPaperId={selectingPaperId}
-                        onSelectPaper={handleSelectPaper}
-                      />
-
-                      {selectedPaper ? (
-                        <div className="space-y-3 border-t border-gray-200 bg-white p-3">
-                          <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
-                            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-700">
-                              Tài liệu đang xem
-                            </div>
-                            <h4 className="text-sm font-semibold text-gray-900">{selectedPaper.title}</h4>
-                            <p className="mt-1 text-[11px] text-gray-600">{formatAuthors(selectedPaper.authors)}</p>
-                            {selectedPaper.abstract ? (
-                              <p className="mt-2 line-clamp-4 text-[11px] leading-5 text-gray-600">{selectedPaper.abstract}</p>
-                            ) : null}
-
-                            <div className="mt-3 flex flex-wrap gap-2">
-                              <button
-                                type="button"
-                                onClick={() => handleSummarizePaper(selectedPaper)}
-                                disabled={summaryLoadingPaperId === selectedPaper.id}
-                                className="rounded-md bg-slate-900 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-70"
-                              >
-                                {summaryLoadingPaperId === selectedPaper.id ? "Đang tóm tắt..." : "Tóm tắt tiếng Việt"}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleInsertPaperReference(selectedPaper)}
-                                className="rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-gray-700 hover:bg-gray-50"
-                              >
-                                Chèn vào bài viết
-                              </button>
-                            </div>
-
-                            {summaryError ? (
-                              <div className="mt-3 rounded-md border border-red-200 bg-red-50 px-2 py-2 text-[11px] text-red-700">
-                                {summaryError}
-                              </div>
-                            ) : null}
-
-                            {selectedPaper.summaryVi ? (
-                              <div className="mt-3 rounded-md border border-gray-200 bg-white p-2.5 text-[11px] leading-5 text-gray-700">
-                                {selectedPaper.summaryVi}
-                              </div>
-                            ) : null}
-                          </div>
-                        </div>
-                      ) : null}
-                    </>
-                  ) : (
-                    /* Sub-tab: Danh sách tài liệu đã chọn lưu vĩnh viễn */
-                    <div className="p-3 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <div className="text-xs text-gray-500 font-medium">
-                          {selectedPapers.length} tài liệu đã lưu vĩnh viễn theo đề tài
-                        </div>
-                        {selectedPapers.length > 0 ? (
-                          <button
-                            type="button"
-                            onClick={handleInsertFullBibliography}
-                            className="text-[11px] text-slate-900 hover:underline font-semibold flex items-center gap-1"
-                            title="Chèn toàn bộ danh mục tài liệu tham khảo theo đúng chuẩn của đề tài"
-                          >
-                            📋 Chèn mục lục
-                          </button>
-                        ) : null}
-                      </div>
-
-                      {selectedPapers.length === 0 ? (
-                        <div className="text-center py-12 px-4 border border-dashed border-gray-300 rounded-md bg-white">
-                          <BookOpen className="w-8 h-8 text-gray-300 mx-auto mb-2" />
-                          <h4 className="text-xs font-bold text-gray-800 mb-1">Chưa có tài liệu được chọn</h4>
-                          <p className="text-[11px] text-gray-500 mb-3">
-                            Hãy chuyển sang tab &quot;Tìm kiếm học thuật&quot; và bấm nút &quot;Chọn tài liệu&quot; để lưu trữ vĩnh viễn cho đề tài này.
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() => setLiteratureSubTab("search")}
-                            className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium py-1.5 px-3 rounded-md transition"
-                          >
-                            🔍 Đi tới tìm kiếm
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="space-y-3">
-                          {selectedPapers.map((sp, idx) => {
-                            const p = sp.paper;
-                            return (
-                              <div key={sp.id} className="bg-white border border-gray-200 rounded-md p-3 space-y-2">
-                                <div className="flex items-start justify-between gap-2">
-                                  <h4 className="text-xs font-semibold text-gray-900 leading-snug">
-                                    {p?.title || "Tài liệu nghiên cứu"}
-                                  </h4>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRemoveSelectedPaper(sp.id)}
-                                    className="text-gray-400 hover:text-red-600 transition p-1"
-                                    title="Xóa khỏi tài liệu đề tài"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
-
-                                <p className="text-[11px] text-gray-500">
-                                  {formatAuthors(p?.authors)}
-                                  {p?.year ? ` (${p.year})` : ""}
-                                </p>
-
-                                {sp.citation_formatted ? (
-                                  <div className="bg-slate-50 border border-slate-200 rounded-md p-2 text-[11px] text-slate-800 font-serif leading-relaxed">
-                                    {sp.citation_formatted}
-                                  </div>
-                                ) : null}
-
-                                {p?.doi || p?.url ? (
-                                  <div className="pt-0.5 text-[11px]">
-                                    <a
-                                      href={p.url || `https://doi.org/${p.doi}`}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="text-slate-800 hover:underline inline-flex items-center gap-1 truncate max-w-full font-sans"
-                                      title={p.doi || p.url || "Link gốc"}
-                                    >
-                                      <ExternalLink className="w-3 h-3 shrink-0 text-slate-500" />
-                                      <span className="truncate">{p.doi ? `DOI: ${p.doi}` : "Xem bài báo gốc"}</span>
-                                    </a>
-                                  </div>
-                                ) : null}
-
-                                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-gray-100 text-[11px]">
-                                  <button
-                                    type="button"
-                                    onClick={() => p && handleInsertInTextCitation(p, idx + 1)}
-                                    className="h-8 px-2 rounded-md font-medium text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition flex items-center justify-center text-center truncate whitespace-nowrap active:scale-98"
-                                    title="Chèn mã trích dẫn nội văn vào vị trí con trỏ (ví dụ [1] hoặc (Author, Year))"
-                                  >
-                                    + Trích dẫn trong bài
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => p && handleInsertPaperReference(p, sp.citation_formatted)}
-                                    className="h-8 px-2 rounded-md font-medium text-gray-700 bg-gray-50 hover:bg-gray-100 border border-gray-200 transition flex items-center justify-center text-center truncate whitespace-nowrap shadow-2xs active:scale-98"
-                                    title="Chèn dòng thư mục đầy đủ vào bài viết"
-                                  >
-                                    Dòng thư mục
-                                  </button>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </>
-              ) : isAIResponsePanelOpen || rightPanelTab === "assistant" ? (
-                <AIResponsePanel
-                  selectedText={selectedText}
-                  projectId={project?.id}
-                  onCreditDeducted={refreshUserQuota}
-                  onClose={() => {
-                    setIsAIResponsePanelOpen(false);
-                    setSelectedText("");
-                    setRightPanelTab("literature");
-                  }}
-                  onInsertAtCursor={(text) => {
-                    setInsertReferenceHtml(text);
-                  }}
-                  onReplaceSelection={(text) => {
-                    setInsertReferenceHtml(text);
-                  }}
-                  onProposalReady={async (proposal) => {
-                    if (proposal.tracked_html) {
-                      setEditorContent(proposal.tracked_html, undefined, true);
-                      setSaveStatus("Đã tải Track Changes từ Agent");
-                    } else if (project?.id) {
-                      const docRes = await documentApi.get(project.id).catch(() => null);
-                      if (docRes?.success && docRes.document?.html) {
-                        setEditorContent(docRes.document.html, docRes.document.version, true);
-                        setSaveStatus("Đã tải Track Changes từ Agent");
-                      }
-                    }
-                  }}
-                  onApplySuggestion={(sug) => {
-                    if (sug.in_text_suggestion) {
-                      setInsertReferenceHtml(` <span>${sug.in_text_suggestion}</span> `);
-                    }
-                  }}
-                  onApplyProposal={async (proposal, result) => {
-                    if (result.success && project?.id) {
-                      const newVer = result.new_version;
-                      if (result.content) {
-                        setEditorContent(result.content, newVer, true);
-                        setSaveStatus("Đã cập nhật từ AI Agent");
-                      } else {
-                        const docRes = await documentApi.get(project.id).catch(() => null);
-                        if (docRes?.success && docRes.document?.html) {
-                          setEditorContent(
-                            docRes.document.html,
-                            docRes.document.version ?? newVer,
-                            true
-                          );
-                          setSaveStatus("Đã cập nhật từ AI Agent");
-                        }
-                      }
-                      if (proposal.target_type === "outline") {
-                        const outlineRes = await outlineApi.get(project.id).catch(() => null);
-                        if (outlineRes?.success && outlineRes.outline) {
-                          setOutline(outlineRes.outline);
-                          setOutlineNodes(transformBackendOutlineToNodes(outlineRes.outline.chapters));
-                        }
-                      }
-                    }
-                  }}
-                  onUndoProposal={async (proposal, result) => {
-                    if (result.success && project?.id) {
-                      const docRes = await documentApi.get(project.id).catch(() => null);
-                      if (docRes?.success && docRes.document?.html) {
-                        setEditorContent(docRes.document.html, docRes.document.version, true);
-                        setSaveStatus("Đã hoàn tác");
-                      }
-                    }
-                  }}
-                />
-              ) : (
-                <div className="p-4 text-sm text-gray-500">
-                  Chọn một đoạn văn bản trong editor rồi bấm &quot;Hỏi AI&quot; để bắt đầu.
+              {/* Left Resize Handle */}
+              <div
+                onMouseDown={startResizingLeft}
+                className="absolute -right-1 top-0 bottom-0 w-2 cursor-col-resize hover:bg-slate-400 z-20 transition select-none"
+                title="Kéo sang trái/phải để chỉnh độ rộng Cột Mục lục"
+              />
+              <div className="px-2.5 py-2 flex items-center justify-between border-b border-gray-200 bg-white shrink-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-semibold text-slate-900 px-1.5 py-0.5 rounded bg-slate-100">
+                    Mục lục
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleGenerateOutline}
+                    disabled={generating}
+                    className="text-xs bg-slate-900 text-white px-2 py-0.5 rounded-md hover:bg-slate-800 transition font-medium flex items-center active:scale-95 disabled:opacity-60"
+                    title="Sinh dàn ý tự động bằng AI"
+                  >
+                    {generating ? (
+                      <>
+                        <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin mr-1" />
+                        <span>Đang sinh...</span>
+                      </>
+                    ) : (
+                      <span>✨AI</span>
+                    )}
+                  </button>
                 </div>
-              )}
+                <button
+                  type="button"
+                  onClick={() => setIsLeftCollapsed(true)}
+                  className="p-1 text-gray-400 hover:text-gray-700 rounded hover:bg-gray-100 transition"
+                  title="Thu gọn Cột Trái"
+                >
+                  <PanelLeftClose className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-hidden flex flex-col">
+                {generating ? (
+                  <div className="py-12 text-center space-y-3 px-3">
+                    <div className="w-7 h-7 border-2 border-slate-900 border-t-transparent rounded-full animate-spin mx-auto" />
+                    <p className="text-xs font-semibold text-slate-900">AI Outline Agent đang xử lý...</p>
+                    <p className="text-[11px] text-gray-500">
+                      Phân tích đề tài &quot;{project?.topic}&quot; và cấu trúc các chương theo chuẩn học thuật.
+                    </p>
+                  </div>
+                ) : (
+                  <TableOfContentsPanel
+                    headings={liveHeadings}
+                    onHeadingClick={(heading) => {
+                      setScrollToHeadingText(heading.title);
+                    }}
+                  />
+                )}
+              </div>
+
+              {/* Project Details Footer */}
+              <div className="p-2.5 border-t border-slate-200 bg-white text-xs text-slate-600 shrink-0">
+                <div className="flex justify-between items-center mb-1">
+                  <span className="text-slate-400">Loại văn bản:</span>
+                  <span className="font-semibold text-slate-800 capitalize">
+                    {project?.document_type?.replace("_", " ")}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center mb-1">
+                  <span className="text-slate-400">Chuẩn trích dẫn:</span>
+                  <span className="font-semibold text-slate-900 uppercase">
+                    {project?.citation_style}
+                  </span>
+                </div>
+                {project?.field && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-400">Chuyên ngành:</span>
+                    <span className="font-medium text-gray-800 truncate max-w-[130px]">
+                      {project.field}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </aside>
+          )}
+
+          {/* Center: Interactive Editor Area (Google Docs Style) */}
+          <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-white">
+            <TiptapEditor
+              value={documentHTML}
+              initialDocument={documentJSON}
+              onChange={() => { }}
+              onDocumentChange={(document, html) => {
+                handleContentChange(document, html, countWordsFromHtml(html));
+              }}
+              placeholder="Bắt đầu viết nội dung nghiên cứu..."
+              insertReferenceHtml={insertReferenceHtml}
+              onReferenceInserted={() => setInsertReferenceHtml(null)}
+              scrollToHeadingText={scrollToHeadingText}
+              onHeadingsChange={setLiveHeadings}
+              onInsertToc={handleInsertToc}
+              hideToolbar
+              onEditorReady={setEditorInstance}
+              onPageInfoChange={setEditorPageInfo}
+              highlightedSentences={citationResult?.missing_claims.map((claim) => claim.sentence) || []}
+              citationSuggestion={citationSuggestion}
+              onCitationSuggestionApplied={() => setCitationSuggestion(null)}
+              onAskAI={(text) => {
+                setSelectedText(text);
+                setIsAIResponsePanelOpen(true);
+              }}
+              documentTitle={project?.topic}
+            />
+
+            {/* Academic Workspace Status Bar */}
+            <div className="h-7 border-t border-gray-200 bg-gray-50/90 px-3 flex items-center justify-between text-[11px] text-gray-500 shrink-0 select-none">
+              <div className="flex items-center gap-3">
+                <span>{wordCount.toLocaleString('vi-VN')} từ</span>
+                <span className="text-gray-300">•</span>
+                <span>~{pageEstimate} trang A4</span>
+                <span className="text-gray-300">•</span>
+                <span className="text-slate-800 font-medium">Chuẩn {project?.citation_style?.toUpperCase()}</span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/user/profile?tab=ai-log"
+                  target="_blank"
+                  className="flex items-center gap-1 px-2 py-0.5 rounded-md hover:bg-slate-100 text-slate-700 font-medium transition cursor-pointer"
+                  title="Mở Nhật ký sử dụng AI trong trang Quản lý tài khoản"
+                >
+                  <Terminal className="w-3 h-3 text-slate-700" />
+                  <span>Nhật ký AI</span>
+                  <ExternalLink className="w-2.5 h-2.5 text-slate-400" />
+                </Link>
+              </div>
             </div>
-          </aside>
-        )}
+          </main>
+          {/* Right Sidebar: Literature Search & Persistent Selected Papers */}
+          {isRightCollapsed ? (
+            <div className="hidden md:flex w-9 border-l border-gray-200 bg-gray-50 flex-col items-center py-3 shrink-0 select-none">
+              <button
+                type="button"
+                onClick={() => setIsRightCollapsed(false)}
+                className="p-1.5 text-gray-500 hover:text-slate-900 hover:bg-slate-100 rounded-md transition"
+                title="Mở rộng Tài liệu (Cột Phải)"
+              >
+                <PanelRightOpen className="w-4 h-4" />
+              </button>
+              <span className="mt-8 text-[11px] font-bold text-gray-400 uppercase tracking-widest [writing-mode:vertical-lr] rotate-180">
+                Tài liệu
+              </span>
+            </div>
+          ) : (
+            <aside
+              style={{ width: `${rightWidth}px` }}
+              className="hidden md:flex flex-col border-l border-gray-200 bg-gray-50/70 shrink-0 relative"
+            >
+              {/* Right Resize Handle */}
+              <div
+                onMouseDown={startResizingRight}
+                className="absolute -left-1 top-0 bottom-0 w-2 cursor-col-resize hover:bg-slate-400 z-20 transition select-none"
+                title="Kéo sang trái/phải để chỉnh độ rộng Cột Tài liệu"
+              />
+              <div className="flex shrink-0 border-b border-gray-200 bg-gray-100/70 p-1.5 gap-1 text-xs items-center">
+                <button
+                  type="button"
+                  onClick={() => setLiteratureSubTab("search")}
+                  className={`flex-1 py-1.5 px-2 rounded-md font-medium flex items-center justify-center gap-1.5 transition ${literatureSubTab === "search" ? "bg-white text-slate-900 border border-slate-200 font-semibold" : "text-slate-600 hover:bg-slate-200/60"
+                    }`}
+                >
+                  <Search className="w-3.5 h-3.5" />
+                  <span>Tìm kiếm</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLiteratureSubTab("saved")}
+                  className={`flex-1 py-1.5 px-2 rounded-md font-medium flex items-center justify-center gap-1.5 transition ${literatureSubTab === "saved" ? "bg-white text-slate-900 border border-slate-200 font-semibold" : "text-slate-600 hover:bg-slate-200/60"
+                    }`}
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>Tài liệu ({selectedPapers.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsRightCollapsed(true)}
+                  className="p-1.5 text-gray-400 hover:text-gray-700 rounded hover:bg-gray-200/60 transition shrink-0"
+                  title="Thu gọn Cột Phải"
+                >
+                  <PanelRightClose className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="min-h-0 flex-1 overflow-y-auto">
+
+                {literatureSubTab === "search" ? (
+                  <>
+                    <SearchFilters
+                      query={literatureQuery}
+                      filters={literatureFilters}
+                      onQueryChange={setLiteratureQuery}
+                      onFiltersChange={setLiteratureFilters}
+                      onSearch={handleSearchLiterature}
+                      loading={literatureLoading}
+                      hasSearched={submittedLiteratureQuery.length > 0}
+                      hasResults={literaturePapers.length > 0}
+                    />
+
+                    {/* Huy hiệu hiển thị trạng thái Cache 48h vs Tìm mới */}
+                    {searchModeBadge ? (
+                      <div className="mx-3 mt-2">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium border ${searchModeBadge.isCache
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : "bg-blue-50 text-blue-700 border-blue-200"
+                            }`}
+                        >
+                          {searchModeBadge.text}
+                        </span>
+                      </div>
+                    ) : null}
+
+                    {expandedQueries && expandedQueries.length > 0 ? (
+                      <div className="mx-3 mt-2 rounded-md border border-slate-200 bg-slate-50 p-2.5 text-xs">
+                        <div className="font-semibold text-slate-900 mb-1.5 flex items-center gap-1.5">
+                          <Sparkles className="w-3.5 h-3.5 text-slate-800" />
+                          <span>Từ khóa học thuật đã mở rộng:</span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {expandedQueries.map((eq, idx) => (
+                            <span
+                              key={idx}
+                              className="bg-white border border-slate-200 text-slate-800 px-2 py-0.5 rounded-md text-[11px] font-medium"
+                            >
+                              {eq}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+
+                    {literatureError ? (
+                      <div className="m-3 rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                        {literatureError}
+                      </div>
+                    ) : null}
+
+                    <LiteratureList
+                      papers={literaturePapers}
+                      loading={literatureLoading}
+                      error={literatureError}
+                      selectedPaperId={selectedPaper?.id}
+                      selectedPaperIds={selectedPaperIds}
+                      selectingPaperId={selectingPaperId}
+                      onSelectPaper={handleSelectPaper}
+                    />
+
+                    {selectedPaper ? (
+                      <div className="space-y-3 border-t border-gray-200 bg-white p-3">
+                        <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
+                          <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-700">
+                            Tài liệu đang xem
+                          </div>
+                          <h4 className="text-sm font-semibold text-gray-900">{selectedPaper.title}</h4>
+                          <p className="mt-1 text-[11px] text-gray-600">{formatAuthors(selectedPaper.authors)}</p>
+                          {selectedPaper.abstract ? (
+                            <p className="mt-2 line-clamp-4 text-[11px] leading-5 text-gray-600">{selectedPaper.abstract}</p>
+                          ) : null}
+
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleSummarizePaper(selectedPaper)}
+                              disabled={summaryLoadingPaperId === selectedPaper.id}
+                              className="rounded-md bg-slate-900 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-70"
+                            >
+                              {summaryLoadingPaperId === selectedPaper.id ? "Đang tóm tắt..." : "Tóm tắt tiếng Việt"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleInsertPaperReference(selectedPaper)}
+                              className="rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-gray-700 hover:bg-gray-50"
+                            >
+                              Chèn vào bài viết
+                            </button>
+                          </div>
+
+                          {summaryError ? (
+                            <div className="mt-3 rounded-md border border-red-200 bg-red-50 px-2 py-2 text-[11px] text-red-700">
+                              {summaryError}
+                            </div>
+                          ) : null}
+
+                          {selectedPaper.summaryVi ? (
+                            <div className="mt-3 rounded-md border border-gray-200 bg-white p-2.5 text-[11px] leading-5 text-gray-700">
+                              {selectedPaper.summaryVi}
+                            </div>
+                          ) : null}
+                        </div>
+                      </div>
+                    ) : null}
+                  </>
+                ) : (
+                  /* Sub-tab: Danh sách tài liệu đã chọn lưu vĩnh viễn */
+                  <div className="p-3 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="text-xs text-gray-500 font-medium">
+                        {selectedPapers.length} tài liệu đã lưu vĩnh viễn theo đề tài
+                      </div>
+                      {selectedPapers.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={handleInsertFullBibliography}
+                          className="text-[11px] text-slate-900 hover:underline font-semibold flex items-center gap-1"
+                          title="Chèn toàn bộ danh mục tài liệu tham khảo theo đúng chuẩn của đề tài"
+                        >
+                          📋 Chèn mục lục
+                        </button>
+                      ) : null}
+                    </div>
+
+                    {selectedPapers.length === 0 ? (
+                      <div className="text-center py-12 px-4 border border-dashed border-gray-300 rounded-md bg-white">
+                        <BookOpen className="w-8 h-8 text-gray-300 mx-auto mb-2" />
+                        <h4 className="text-xs font-bold text-gray-800 mb-1">Chưa có tài liệu được chọn</h4>
+                        <p className="text-[11px] text-gray-500 mb-3">
+                          Hãy chuyển sang tab &quot;Tìm kiếm học thuật&quot; và bấm nút &quot;Chọn tài liệu&quot; để lưu trữ vĩnh viễn cho đề tài này.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setLiteratureSubTab("search")}
+                          className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium py-1.5 px-3 rounded-md transition"
+                        >
+                          🔍 Đi tới tìm kiếm
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {selectedPapers.map((sp, idx) => {
+                          const p = sp.paper;
+                          return (
+                            <div key={sp.id} className="bg-white border border-gray-200 rounded-md p-3 space-y-2">
+                              <div className="flex items-start justify-between gap-2">
+                                <h4 className="text-xs font-semibold text-gray-900 leading-snug">
+                                  {p?.title || "Tài liệu nghiên cứu"}
+                                </h4>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveSelectedPaper(sp.id)}
+                                  className="text-gray-400 hover:text-red-600 transition p-1"
+                                  title="Xóa khỏi tài liệu đề tài"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+
+                              <p className="text-[11px] text-gray-500">
+                                {formatAuthors(p?.authors)}
+                                {p?.year ? ` (${p.year})` : ""}
+                              </p>
+
+                              {sp.citation_formatted ? (
+                                <div className="bg-slate-50 border border-slate-200 rounded-md p-2 text-[11px] text-slate-800 font-serif leading-relaxed">
+                                  {sp.citation_formatted}
+                                </div>
+                              ) : null}
+
+                              {p?.doi || p?.url ? (
+                                <div className="pt-0.5 text-[11px]">
+                                  <a
+                                    href={p.url || `https://doi.org/${p.doi}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-slate-800 hover:underline inline-flex items-center gap-1 truncate max-w-full font-sans"
+                                    title={p.doi || p.url || "Link gốc"}
+                                  >
+                                    <ExternalLink className="w-3 h-3 shrink-0 text-slate-500" />
+                                    <span className="truncate">{p.doi ? `DOI: ${p.doi}` : "Xem bài báo gốc"}</span>
+                                  </a>
+                                </div>
+                              ) : null}
+
+                              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-gray-100 text-[11px]">
+                                <button
+                                  type="button"
+                                  onClick={() => p && handleInsertInTextCitation(p, idx + 1)}
+                                  className="h-8 px-2 rounded-md font-medium text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition flex items-center justify-center text-center truncate whitespace-nowrap active:scale-98"
+                                  title="Chèn mã trích dẫn nội văn vào vị trí con trỏ (ví dụ [1] hoặc (Author, Year))"
+                                >
+                                  + Trích dẫn trong bài
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => p && handleInsertPaperReference(p, sp.citation_formatted)}
+                                  className="h-8 px-2 rounded-md font-medium text-gray-700 bg-gray-50 hover:bg-gray-100 border border-gray-200 transition flex items-center justify-center text-center truncate whitespace-nowrap shadow-2xs active:scale-98"
+                                  title="Chèn dòng thư mục đầy đủ vào bài viết"
+                                >
+                                  Dòng thư mục
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </aside>
+          )}
+        </div>
       </div>
+
+      {/* Floating AI Chat Window */}
+      {isAIResponsePanelOpen && (
+        <div className="fixed top-14 right-4 z-40 w-[420px] max-w-[92vw] h-[78vh] max-h-[720px] animate-in fade-in slide-in-from-top-2 duration-150">
+          <AIResponsePanel
+            selectedText={selectedText}
+            onClearSelectedText={() => setSelectedText("")}
+            projectId={project?.id}
+            onCreditDeducted={refreshUserQuota}
+            onClose={() => {
+              setIsAIResponsePanelOpen(false);
+            }}
+            onInsertAtCursor={(text) => {
+              setInsertReferenceHtml(text);
+            }}
+            onReplaceSelection={(text) => {
+              setInsertReferenceHtml(text);
+            }}
+            onProposalReady={async (proposal) => {
+              if (proposal.tracked_html) {
+                setEditorContent(proposal.tracked_html, undefined, true);
+                setSaveStatus("Đã tải Track Changes từ Agent");
+              } else if (project?.id) {
+                const docRes = await documentApi.get(project.id).catch(() => null);
+                if (docRes?.success && docRes.document?.html) {
+                  setEditorContent(docRes.document.html, docRes.document.version, true);
+                  setSaveStatus("Đã tải Track Changes từ Agent");
+                }
+              }
+            }}
+            onApplySuggestion={(sug) => {
+              if (sug.in_text_suggestion) {
+                setInsertReferenceHtml(` <span>${sug.in_text_suggestion}</span> `);
+              }
+            }}
+            onApplyProposal={async (proposal, result) => {
+              if (result.success && project?.id) {
+                const newVer = result.new_version;
+                if (result.content) {
+                  setEditorContent(result.content, newVer, true);
+                  setSaveStatus("Đã cập nhật từ AI Agent");
+                } else {
+                  const docRes = await documentApi.get(project.id).catch(() => null);
+                  if (docRes?.success && docRes.document?.html) {
+                    setEditorContent(
+                      docRes.document.html,
+                      docRes.document.version ?? newVer,
+                      true
+                    );
+                    setSaveStatus("Đã cập nhật từ AI Agent");
+                  }
+                }
+                if (proposal.target_type === "outline") {
+                  const outlineRes = await outlineApi.get(project.id).catch(() => null);
+                  if (outlineRes?.success && outlineRes.outline) {
+                    setOutline(outlineRes.outline);
+                    setOutlineNodes(transformBackendOutlineToNodes(outlineRes.outline.chapters));
+                  }
+                }
+              }
+            }}
+            onUndoProposal={async (proposal, result) => {
+              if (result.success && project?.id) {
+                const docRes = await documentApi.get(project.id).catch(() => null);
+                if (docRes?.success && docRes.document?.html) {
+                  setEditorContent(docRes.document.html, docRes.document.version, true);
+                  setSaveStatus("Đã hoàn tác");
+                }
+              }
+            }}
+          />
+        </div>
+      )}
 
       {/* Modal Báo Cáo Kiểm Tra Trích Dẫn (Tuần 3) */}
       {isCitationModalOpen && citationResult ? (
