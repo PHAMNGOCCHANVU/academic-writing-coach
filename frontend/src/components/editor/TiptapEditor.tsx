@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import Placeholder from "@tiptap/extension-placeholder";
 import Highlight from "@tiptap/extension-highlight";
 import StarterKit from "@tiptap/starter-kit";
-import { EditorContent, useEditor } from "@tiptap/react";
+import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 
 // Tiptap Extensions bổ sung theo yêu cầu học thuật
@@ -157,6 +157,9 @@ type TiptapEditorProps = {
   documentTitle?: string;
   onHeadingsChange?: (headings: HeadingItem[]) => void;
   onPendingDiffCountChange?: (count: number) => void;
+  hideToolbar?: boolean;
+  onEditorReady?: (editor: Editor | null) => void;
+  onPageInfoChange?: (pageInfo: { current: number; total: number }) => void;
 };
 
 // AcademicDocument replaces the old PageDocument schema (flat block+ structure)
@@ -181,6 +184,9 @@ export function TiptapEditor({
   documentTitle,
   onHeadingsChange,
   onPendingDiffCountChange,
+  hideToolbar = false,
+  onEditorReady,
+  onPageInfoChange,
 }: TiptapEditorProps) {
   const highlightedKey = useRef("");
   const lastEmittedJSONRef = useRef<string | null>(null);
@@ -289,6 +295,14 @@ export function TiptapEditor({
       syncHeadingsAndDiffs(editor);
     },
   });
+
+  useEffect(() => {
+    onEditorReady?.(editor ?? null);
+  }, [editor, onEditorReady]);
+
+  useEffect(() => {
+    onPageInfoChange?.(pageInfo);
+  }, [pageInfo, onPageInfoChange]);
 
   const handleAcceptAllDiffs = useCallback(() => {
     if (!editor) return;
@@ -556,13 +570,15 @@ export function TiptapEditor({
       ) : null}
 
       {/* Row 2: Sticky Google Docs-style Formatting Toolbar */}
-      <div className="sticky top-0 z-20 w-full border-b border-gray-200 bg-white shadow-2xs shrink-0">
-        <EditorToolbar
-          editor={editor}
-          onInsertToc={onInsertToc}
-          pageInfo={pageInfo}
-        />
-      </div>
+      {!hideToolbar && (
+        <div className="sticky top-0 z-20 w-full border-b border-gray-200 bg-white shadow-2xs shrink-0">
+          <EditorToolbar
+            editor={editor}
+            onInsertToc={onInsertToc}
+            pageInfo={pageInfo}
+          />
+        </div>
+      )}
 
       {/* Scrollable Canvas for A4 Page (Google Docs-Style Paginated View) */}
       <PaginatedView

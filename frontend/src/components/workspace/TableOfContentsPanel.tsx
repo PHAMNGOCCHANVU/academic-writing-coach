@@ -2,11 +2,9 @@
 
 import React, { useState } from "react";
 import {
-  ListTree,
   ChevronRight,
   ChevronDown,
   Search,
-  Sparkles,
   ArrowRight,
   BookOpen,
 } from "lucide-react";
@@ -16,16 +14,12 @@ import { cn } from "@/lib/utils";
 interface TableOfContentsPanelProps {
   headings: HeadingItem[];
   onHeadingClick?: (heading: HeadingItem) => void;
-  onInsertTocToDoc?: () => void;
-  title?: string;
   className?: string;
 }
 
 export function TableOfContentsPanel({
   headings,
   onHeadingClick,
-  onInsertTocToDoc,
-  title = "Mục lục đề cương",
   className,
 }: TableOfContentsPanelProps) {
   const [filterQuery, setFilterQuery] = useState("");
@@ -112,36 +106,13 @@ export function TableOfContentsPanel({
   return (
     <div
       className={cn(
-        "flex flex-col h-full bg-white rounded-lg border border-slate-200 overflow-hidden shadow-none",
+        "flex flex-col h-full overflow-hidden",
         className
       )}
     >
-      {/* Header */}
-      <div className="p-3 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-          <ListTree className="w-4 h-4 text-slate-900" />
-          <span>{title}</span>
-          <span className="text-[10px] bg-slate-100 border border-slate-200 text-slate-700 px-1.5 py-0.2 rounded font-medium">
-            {count} mục
-          </span>
-        </div>
-
-        {onInsertTocToDoc && (
-          <button
-            type="button"
-            onClick={onInsertTocToDoc}
-            title="Chèn toàn bộ Mục Lục vào trang bài viết"
-            className="inline-flex items-center gap-1 text-[11px] font-medium bg-slate-100 text-slate-800 hover:bg-slate-200 border border-slate-200 px-2 py-0.5 rounded-md transition"
-          >
-            <Sparkles className="w-3 h-3 text-slate-700" />
-            <span>Chèn vào bài</span>
-          </button>
-        )}
-      </div>
-
       {/* Filter Input */}
       {count > 3 && (
-        <div className="px-3 pt-2.5 pb-1 shrink-0">
+        <div className="px-2 pt-2 pb-1 shrink-0">
           <div className="relative">
             <Search className="h-3 w-3 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
@@ -149,31 +120,25 @@ export function TableOfContentsPanel({
               value={filterQuery}
               onChange={(e) => setFilterQuery(e.target.value)}
               placeholder="Lọc tiêu đề..."
-              className="w-full pl-7 pr-2.5 py-1 text-xs rounded-md border border-slate-200 bg-slate-50/50 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 transition"
+              className="w-full pl-7 pr-2.5 py-1 text-xs rounded-md border border-slate-200 bg-white placeholder:text-slate-400 focus:outline-none focus:border-slate-900 transition"
             />
           </div>
         </div>
       )}
 
       {/* Heading List Body */}
-      <div className="flex-1 overflow-y-auto p-2.5 space-y-0.5">
+      <div className="flex-1 overflow-y-auto p-1.5 space-y-0.5">
         {headings.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center p-6 text-center text-muted-foreground">
-            <BookOpen className="h-8 w-8 text-slate-300 mb-2 stroke-[1.5]" />
+          <div className="h-full flex flex-col items-center justify-center p-4 text-center text-muted-foreground">
+            <BookOpen className="h-7 w-7 text-slate-300 mb-2 stroke-[1.5]" />
             <p className="text-xs font-semibold text-slate-700">Chưa có đề mục</p>
-            <p className="text-[11px] text-slate-500 mt-1 max-w-[200px] leading-relaxed">
-              Thêm các Tiêu đề (H1, H2, H3) trong văn bản để mục lục tự động hiển thị ở đây.
+            <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+              Thêm các Tiêu đề (H1, H2, H3) trong văn bản hoặc bấm ✨AI để sinh mục lục.
             </p>
           </div>
         ) : (
           headings.map((item) => renderHeadingItem(item, 0))
         )}
-      </div>
-
-      {/* Footer Info */}
-      <div className="px-3 py-1.5 border-t border-slate-200 bg-slate-50/50 text-[10.5px] text-slate-400 flex items-center justify-between shrink-0">
-        <span>Tự động đồng bộ đề mục</span>
-        <span className="text-slate-500">Chuẩn hóa cấu trúc</span>
       </div>
     </div>
   );

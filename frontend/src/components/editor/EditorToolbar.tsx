@@ -43,18 +43,18 @@ type EditorToolbarProps = {
 };
 
 const FONT_FAMILIES = [
-  { label: "Times New Roman (Chuẩn VN)", value: "Times New Roman, serif" },
+  { label: "Times New Roman", value: "Times New Roman, serif" },
   { label: "Arial", value: "Arial, sans-serif" },
   { label: "Roboto", value: "Roboto, sans-serif" },
 ];
 
 const FONT_SIZES = [
-  { label: "11pt (Chú thích / Bảng)", value: "11pt" },
-  { label: "12pt (Tham khảo)", value: "12pt" },
-  { label: "13pt (Chuẩn Luận Văn VN)", value: "13pt" },
-  { label: "14pt (Mục Cấp 2)", value: "14pt" },
-  { label: "16pt (Chương / H1)", value: "16pt" },
-  { label: "18pt (Tên Đề Tài)", value: "18pt" },
+  { label: "11pt", value: "11pt" },
+  { label: "12pt", value: "12pt" },
+  { label: "13pt", value: "13pt" },
+  { label: "14pt", value: "14pt" },
+  { label: "16pt", value: "16pt" },
+  { label: "18pt", value: "18pt" },
   { label: "20pt", value: "20pt" },
 ];
 

@@ -27,7 +27,6 @@ export function PaginatedView({
   }, [onPageCountChange]);
 
   const totalPages = pageInfo?.total || 1;
-  const activeCurrentPage = pageInfo?.current ?? currentPage;
 
   // Track scroll position to update current page indicator based on page breaks in view
   useEffect(() => {
@@ -65,18 +64,6 @@ export function PaginatedView({
       ref={containerRef}
       className="a4-canvas-container flex-1 overflow-y-auto flex flex-col items-center py-6 px-4 bg-slate-100/60"
     >
-      {/* Top Banner Info */}
-      <div className="mb-4 text-xs font-medium text-slate-600 flex items-center gap-2 select-none bg-white px-3 py-1 rounded-md border border-slate-200 shadow-none">
-        <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500" />
-        <span>
-          Khổ A4 (210 × 297 mm) — Căn lề chuẩn NĐ 30/2020
-        </span>
-        <span className="text-slate-300">•</span>
-        <span className="font-semibold text-slate-900">
-          Trang {activeCurrentPage} / {totalPages}
-        </span>
-      </div>
-
       {/* Document Content Canvas - Flat AST with virtual Decoration breaks */}
       <div
         className="a4-document-canvas w-full flex flex-col items-center"
