@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { createRequire } = require("node:module");
 
-const ROOT = path.resolve(__dirname, "../..");
+const ROOT = path.resolve(__dirname, "../../../..");
 const frontendRequire = createRequire(path.join(ROOT, "frontend/package.json"));
 const ts = frontendRequire("typescript");
 const { EditorState, TextSelection } = frontendRequire("@tiptap/pm/state");
@@ -137,7 +137,7 @@ test("WorkspacePage: wordCount passed to handleContentChange must be computed fr
 });
 
 test("E2E editor_pagination.spec.ts: Scenario 1 must insert real text into editor instead of synthetic input event", () => {
-  const e2eSrc = readSrc("tests/e2e/editor_pagination.spec.ts");
+  const e2eSrc = readSrc("frontend/src/tests/e2e/editor_pagination.spec.ts");
   assert.doesNotMatch(
     e2eSrc,
     /new Event\(["']input["']/,

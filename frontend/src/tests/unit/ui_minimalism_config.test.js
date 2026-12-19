@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 test("Next.js Config must contain /auth/login to /auth/signin redirect", () => {
-  const nextConfigPath = path.resolve(__dirname, "../../frontend/next.config.ts");
+  const nextConfigPath = path.resolve(__dirname, "../../../next.config.ts");
   assert.ok(fs.existsSync(nextConfigPath), "next.config.ts must exist");
   const content = fs.readFileSync(nextConfigPath, "utf8");
 
@@ -15,7 +15,7 @@ test("Next.js Config must contain /auth/login to /auth/signin redirect", () => {
 });
 
 test("A4 Page Styles in editor.css must use Flat Elevation (Zero Box-Shadow)", () => {
-  const editorCssPath = path.resolve(__dirname, "../../frontend/src/styles/editor.css");
+  const editorCssPath = path.resolve(__dirname, "../../styles/editor.css");
   assert.ok(fs.existsSync(editorCssPath), "editor.css must exist");
   const content = fs.readFileSync(editorCssPath, "utf8");
 
@@ -24,7 +24,7 @@ test("A4 Page Styles in editor.css must use Flat Elevation (Zero Box-Shadow)", (
 });
 
 test("Frontend source code must contain zero purple styling tokens (100% Flat Design)", () => {
-  const srcDir = path.resolve(__dirname, "../../frontend/src");
+  const srcDir = path.resolve(__dirname, "../..");
   
   function scanDir(dir) {
     const files = fs.readdirSync(dir);
@@ -32,6 +32,7 @@ test("Frontend source code must contain zero purple styling tokens (100% Flat De
     const purpleMatches = [];
 
     for (const file of files) {
+      if (file === "tests" && dir === srcDir) continue;
       const fullPath = path.join(dir, file);
       const stat = fs.statSync(fullPath);
       if (stat.isDirectory()) {
