@@ -23,6 +23,7 @@ import {
   ChevronDown,
   LayoutTemplate,
   FileText,
+  SeparatorHorizontal,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -423,7 +424,7 @@ export function EditorToolbar({
 
       <div className="mx-1 h-4 w-px bg-gray-200" />
 
-      {/* 8. Nhóm Header & Footer Học Thuật */}
+      {/* 8. Nhóm Header & Footer Học Thuật + Ngắt trang */}
       <div className="flex items-center gap-0.5">
         <Button
           type="button"
@@ -447,6 +448,18 @@ export function EditorToolbar({
         >
           <LayoutTemplate className="h-3.5 w-3.5 text-slate-700 rotate-180" />
           <span>Chân trang</span>
+        </Button>
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-7 px-2 text-[11px] font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-1"
+          onClick={() => editor.chain().focus().setPageBreak().run()}
+          title="Chèn ngắt trang thủ công (Ctrl+Enter)"
+        >
+          <SeparatorHorizontal className="h-3.5 w-3.5 text-slate-700" />
+          <span>Ngắt trang</span>
         </Button>
       </div>
 

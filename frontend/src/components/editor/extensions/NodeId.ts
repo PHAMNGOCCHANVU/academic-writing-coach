@@ -1,6 +1,17 @@
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 
+export const NODE_ID_TARGET_TYPES = [
+  "paragraph",
+  "heading",
+  "table",
+  "blockquote",
+  "bulletList",
+  "orderedList",
+] as const;
+
+const NODE_ID_TARGET_SET = new Set<string>(NODE_ID_TARGET_TYPES);
+
 export function generateBlockId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
@@ -14,7 +25,7 @@ export const NodeId = Extension.create({
   addGlobalAttributes() {
     return [
       {
-        types: ["paragraph", "heading", "table", "blockquote", "bulletList", "orderedList"],
+        types: [...NODE_ID_TARGET_TYPES],
         attributes: {
           id: {
             default: null,
@@ -35,29 +46,41 @@ export const NodeId = Extension.create({
     return [
       new Plugin({
         key: new PluginKey("nodeIdAutoAssign"),
-        appendTransaction(transactions, oldState, newState) {
+        appendTransaction(transactions, _oldState, newState) {
           // If no doc change, do nothing
           const docChanged = transactions.some((tr) => tr.docChanged);
           if (!docChanged) return;
 
-          let tr = newState.tr;
+          const tr = newState.tr;
+          const seenIds = new Set<string>();
           let modified = false;
 
           newState.doc.descendants((node, pos) => {
-            // Target block nodes that support id
-            if (
-              ["paragraph", "heading", "table", "blockquote"].includes(node.type.name) &&
-              !node.attrs.id
-            ) {
-              tr = tr.setNodeMarkup(pos, undefined, {
+            if (!NODE_ID_TARGET_SET.has(node.type.name)) {
+              return;
+            }
+
+            const existingId = node.attrs?.id as string | null | undefined;
+            if (!existingId || seenIds.has(existingId)) {
+              let nextId = generateBlockId();
+              while (seenIds.has(nextId)) {
+                nextId = generateBlockId();
+              }
+              seenIds.add(nextId);
+              tr.setNodeMarkup(pos, undefined, {
                 ...node.attrs,
-                id: generateBlockId(),
+                id: nextId,
               });
               modified = true;
+            } else {
+              seenIds.add(existingId);
             }
           });
 
-          return modified ? tr : undefined;
+          if (!modified) return;
+          // Do not pollute undo history with automatic ID assignment
+          tr.setMeta("addToHistory", false);
+          return tr;
         },
       }),
     ];

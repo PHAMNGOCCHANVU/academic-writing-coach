@@ -1,7 +1,13 @@
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import type { Editor } from "@tiptap/core";
-import { getPrintableHeightPx, type PageSetupConfig } from "./measureUtils";
+import {
+  getBlockOuterHeightPx,
+  getCrossPageJumpPx,
+  getPrintableHeightPx,
+  resolvePageSetup,
+  type PageSetupConfig,
+} from "./measureUtils";
 import { createPageBreakWidget } from "./pageBreakWidget";
 
 export interface PaginationPluginState {
@@ -14,16 +20,33 @@ export interface PaginationPluginOptions {
   onPageCountChange?: (current: number, total: number) => void;
 }
 
+interface PageBreakEntry {
+  pos: number;
+  spacerHeight: number;
+  isManual: boolean;
+}
+
 export const paginationPluginKey = new PluginKey<PaginationPluginState>("paginationPlugin");
 
+function syncPageSetupCssVars(editorDom: HTMLElement, pageSetup?: PageSetupConfig | null) {
+  const resolved = resolvePageSetup(pageSetup);
+  const stack = editorDom.closest(".a4-pages-stack") as HTMLElement | null;
+  const target = stack || editorDom;
+  target.style.setProperty("--a4-margin-top", `${resolved.marginTop}mm`);
+  target.style.setProperty("--a4-margin-bottom", `${resolved.marginBottom}mm`);
+  target.style.setProperty("--a4-margin-left", `${resolved.marginLeft}mm`);
+  target.style.setProperty("--a4-margin-right", `${resolved.marginRight}mm`);
+}
+
 export function createPaginationPlugin(
-  editor: Editor,
+  _editor: Editor,
   options: PaginationPluginOptions = {}
 ): Plugin {
   let isMeasuring = false;
   let rafId: number | null = null;
-  let debounceTimeoutId: NodeJS.Timeout | null = null;
   let resizeObserver: ResizeObserver | null = null;
+  let lastSignature = "";
+  let fontsReadyCancelled = false;
 
   return new Plugin<PaginationPluginState>({
     key: paginationPluginKey,
@@ -38,7 +61,6 @@ export function createPaginationPlugin(
       },
 
       apply(tr, pluginState): PaginationPluginState {
-        // Meta-based state update (from asynchronous Phase 2 measurement)
         const meta = tr.getMeta(paginationPluginKey);
         if (meta) {
           return {
@@ -67,27 +89,19 @@ export function createPaginationPlugin(
     },
 
     view(editorView: EditorView) {
-      const scheduleRepaginate = (immediate = false) => {
-        if (debounceTimeoutId) {
-          clearTimeout(debounceTimeoutId);
-          debounceTimeoutId = null;
+      // Single-frame rAF scheduling (no 80ms debounce lag!)
+      const scheduleRepaginate = () => {
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
         }
+        rafId = requestAnimationFrame(() => {
+          rafId = null;
+          recalculatePagination(editorView);
+        });
+      };
 
-        const run = () => {
-          if (rafId) {
-            cancelAnimationFrame(rafId);
-          }
-          rafId = requestAnimationFrame(() => {
-            recalculatePagination(editorView);
-          });
-        };
-
-        if (immediate) {
-          run();
-        } else {
-          // Debounce 80ms while typing to keep 60 FPS typing performance
-          debounceTimeoutId = setTimeout(run, 80);
-        }
+      const handleMediaLoad = () => {
+        scheduleRepaginate();
       };
 
       const recalculatePagination = (view: EditorView) => {
@@ -100,118 +114,127 @@ export function createPaginationPlugin(
         try {
           const doc = view.state.doc;
           const docAttrs = doc.attrs as {
-            headerLeft?: string;
-            headerRight?: string;
-            footerLeft?: string;
-            footerRight?: string;
             pageSetup?: PageSetupConfig;
           };
 
+          syncPageSetupCssVars(dom, docAttrs?.pageSetup);
+
           const printableHeight = getPrintableHeightPx(docAttrs?.pageSetup);
-          const headerLeft = docAttrs?.headerLeft || "";
-          const headerRight = docAttrs?.headerRight || "Academic Writing Coach";
-          const footerLeft = docAttrs?.footerLeft || "Bản thảo nghiên cứu";
-          const footerRight = docAttrs?.footerRight || "";
+          const crossPageJump = getCrossPageJumpPx(docAttrs?.pageSetup);
 
           const editorBox = dom.getBoundingClientRect();
           if (editorBox.height === 0 || editorBox.width === 0) {
             return;
           }
 
-          const breakPositions: number[] = [];
-          let currentBaseY = editorBox.top;
-          let currentTargetBottomY = currentBaseY + printableHeight;
+          // Accumulate pure block heights (completely independent of spacer DOM offsets)
+          const breaks: PageBreakEntry[] = [];
+          let usedHeight = 0;
 
-          // Traverse top-level blocks to calculate page boundaries
           doc.forEach((childNode, offset) => {
             const childPos = offset;
-            const domNode = view.nodeDOM(childPos);
 
+            // Manual page break node forces a new page immediately
+            if (childNode.type.name === "pageBreak") {
+              if (childPos > 0) {
+                const remainingInPage = Math.max(0, printableHeight - usedHeight);
+                breaks.push({
+                  pos: childPos,
+                  spacerHeight: remainingInPage + crossPageJump,
+                  isManual: true,
+                });
+              }
+              usedHeight = 0;
+              return;
+            }
+
+            const domNode = view.nodeDOM(childPos);
             if (!domNode) return;
-            const el = (domNode instanceof HTMLElement ? domNode : (domNode as Node).parentElement) as HTMLElement | null;
+            const el = (
+              domNode instanceof HTMLElement ? domNode : (domNode as Node).parentElement
+            ) as HTMLElement | null;
             if (!el) return;
 
-            const rect = el.getBoundingClientRect();
-            if (rect.height === 0) return;
+            const blockHeight = getBlockOuterHeightPx(el);
+            if (blockHeight === 0) return;
 
-            // Check if this block overflows the current page
-            if (rect.bottom > currentTargetBottomY) {
-              const remainingSpace = currentTargetBottomY - rect.top;
-
-              // If block is a line-splittable paragraph/heading and has enough text to split
-              if (
-                (childNode.type.name === "paragraph" || childNode.type.name === "heading") &&
-                remainingSpace > 40 &&
-                rect.height > 60
-              ) {
-                try {
-                  const targetCoord = {
-                    left: editorBox.left + Math.min(100, editorBox.width / 2),
-                    top: currentTargetBottomY - 10,
-                  };
-                  const splitResult = view.posAtCoords(targetCoord);
-
-                  if (
-                    splitResult &&
-                    splitResult.pos > childPos &&
-                    splitResult.pos < childPos + childNode.nodeSize - 1
-                  ) {
-                    breakPositions.push(splitResult.pos);
-                    currentBaseY = currentTargetBottomY;
-                    currentTargetBottomY = currentBaseY + printableHeight;
-                    return;
-                  }
-                } catch {
-                  // Fall back to breaking before the block
-                }
-              }
-
-              // Default: Break before this block if it doesn't fit on the current page
-              if (childPos > 0) {
-                breakPositions.push(childPos);
-                currentBaseY = rect.top;
-                currentTargetBottomY = currentBaseY + printableHeight;
-              }
+            // Safe top-level block boundary break
+            if (usedHeight > 0 && usedHeight + blockHeight > printableHeight && childPos > 0) {
+              const remainingInPage = Math.max(0, printableHeight - usedHeight);
+              breaks.push({
+                pos: childPos,
+                spacerHeight: remainingInPage + crossPageJump,
+                isManual: false,
+              });
+              usedHeight = blockHeight;
+            } else {
+              usedHeight += blockHeight;
             }
           });
 
-          // Build DecorationSet with widgets
-          const totalPages = Math.max(1, breakPositions.length + 1);
-          const widgets: Decoration[] = [];
+          // If the final page (or a single tall paragraph) exceeds printableHeight,
+          // ensure Layer 1 draws enough A4 sheets to cover all content cleanly.
+          const extraPagesForTallBlock =
+            usedHeight > printableHeight
+              ? Math.ceil(usedHeight / printableHeight) - 1
+              : 0;
+          const totalPages = Math.max(1, breaks.length + 1 + extraPagesForTallBlock);
 
-          breakPositions.forEach((pos, index) => {
+          const resolvedSetup = resolvePageSetup(docAttrs?.pageSetup);
+          const signature = JSON.stringify({
+            breaks: breaks.map((b) => [b.pos, Math.round(b.spacerHeight), b.isManual ? 1 : 0]),
+            totalPages,
+            setup: resolvedSetup,
+          });
+
+          // Guard against redundant dispatches / ResizeObserver feedback loops
+          if (signature === lastSignature) {
+            return;
+          }
+          lastSignature = signature;
+
+          // Update heights in-place on existing spacer DOM nodes when possible
+          // so ProseMirror reuses them smoothly without destroying/remounting.
+          const widgets: Decoration[] = breaks.map((brk, index) => {
             const pageNumber = index + 1;
-            const widget = Decoration.widget(
-              pos,
+            const spacer = Math.max(0, Math.round(brk.spacerHeight));
+            const existingEl = dom.querySelector<HTMLElement>(
+              `.page-break-spacer-only[data-page-number="${pageNumber}"]`
+            );
+            if (existingEl) {
+              existingEl.style.height = `${spacer}px`;
+            }
+
+            return Decoration.widget(
+              brk.pos,
               () =>
                 createPageBreakWidget({
                   pageNumber,
-                  totalPages,
-                  headerLeft,
-                  headerRight,
-                  footerLeft,
-                  footerRight,
+                  spacerHeight: spacer,
                 }),
               {
                 side: -1,
-                key: `page-break-${pageNumber}-${totalPages}`,
+                // Stable key WITHOUT spacerHeight so DOM node is never destroyed on typing
+                key: `page-break-${pageNumber}`,
               }
             );
-            widgets.push(widget);
           });
 
           const newDecoSet = DecorationSet.create(doc, widgets);
 
           // Phase 2 Dispatch: send metadata transaction with addToHistory: false
+          const currentState = paginationPluginKey.getState(view.state);
+          const nextCurrentPage = Math.min(currentState?.currentPage ?? 1, totalPages);
+
           const tr = view.state.tr.setMeta(paginationPluginKey, {
             decorations: newDecoSet,
             totalPages,
-            currentPage: 1,
+            currentPage: nextCurrentPage,
           });
           tr.setMeta("addToHistory", false);
           view.dispatch(tr);
 
-          options.onPageCountChange?.(1, totalPages);
+          options.onPageCountChange?.(nextCurrentPage, totalPages);
         } catch (err) {
           console.warn("Pagination computation error:", err);
         } finally {
@@ -220,32 +243,48 @@ export function createPaginationPlugin(
       };
 
       // Initial measurement after mount
-      scheduleRepaginate(true);
+      scheduleRepaginate();
 
-      // Observe DOM resize on editor
+      // Re-measure once web fonts finish loading so line heights are accurate
+      if (typeof document !== "undefined" && document.fonts?.ready) {
+        document.fonts.ready
+          .then(() => {
+            if (!fontsReadyCancelled && editorView.dom?.isConnected) {
+              scheduleRepaginate();
+            }
+          })
+          .catch(() => {
+            // Ignore font loading errors
+          });
+      }
+
+      // Listen for image load events inside the editor (capture phase)
+      editorView.dom.addEventListener("load", handleMediaLoad, true);
+
+      // Observe width/container resize on the editor wrapper
       if (typeof ResizeObserver !== "undefined" && editorView.dom) {
         resizeObserver = new ResizeObserver(() => {
-          scheduleRepaginate(false);
+          scheduleRepaginate();
         });
         resizeObserver.observe(editorView.dom);
       }
 
       return {
         update(view, prevState) {
-          // Trigger Phase 2 remeasurement if document changed
-          if (!prevState.doc.eq(view.state.doc)) {
-            scheduleRepaginate(false);
+          const docChanged = !prevState.doc.eq(view.state.doc);
+          const attrsChanged =
+            JSON.stringify(prevState.doc.attrs) !== JSON.stringify(view.state.doc.attrs);
+          if (docChanged || attrsChanged) {
+            scheduleRepaginate();
           }
         },
 
         destroy() {
-          if (rafId) {
+          fontsReadyCancelled = true;
+          editorView.dom?.removeEventListener("load", handleMediaLoad, true);
+          if (rafId !== null) {
             cancelAnimationFrame(rafId);
             rafId = null;
-          }
-          if (debounceTimeoutId) {
-            clearTimeout(debounceTimeoutId);
-            debounceTimeoutId = null;
           }
           if (resizeObserver) {
             resizeObserver.disconnect();
