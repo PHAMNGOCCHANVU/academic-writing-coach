@@ -24,6 +24,15 @@ interface PageBreakEntry {
   pos: number;
   spacerHeight: number;
   isManual: boolean;
+  isInline: boolean;
+  isTableRow?: boolean;
+}
+
+interface VisualLine {
+  rawTop: number;
+  rawBottom: number;
+  pureTop: number;
+  pureBottom: number;
 }
 
 export const paginationPluginKey = new PluginKey<PaginationPluginState>("paginationPlugin");
@@ -36,6 +45,133 @@ function syncPageSetupCssVars(editorDom: HTMLElement, pageSetup?: PageSetupConfi
   target.style.setProperty("--a4-margin-bottom", `${resolved.marginBottom}mm`);
   target.style.setProperty("--a4-margin-left", `${resolved.marginLeft}mm`);
   target.style.setProperty("--a4-margin-right", `${resolved.marginRight}mm`);
+}
+
+/**
+ * Extracts pure visual line positions inside a textblock (<p>, heading),
+ * subtracting any existing inline page-break spacer heights above each line.
+ */
+function measurePureVisualLines(el: HTMLElement): VisualLine[] {
+  if (typeof document === "undefined" || typeof document.createRange !== "function") {
+    return [];
+  }
+
+  const elRect = el.getBoundingClientRect();
+  const existingSpacers = Array.from(
+    el.querySelectorAll<HTMLElement>(".page-break-inline-spacer")
+  ).map((s) => {
+    const r = s.getBoundingClientRect();
+    return { top: r.top, height: r.height };
+  });
+
+  const spacerOffsetAbove = (rawTop: number): number => {
+    let offset = 0;
+    for (const s of existingSpacers) {
+      if (s.top < rawTop - 1) {
+        offset += s.height;
+      }
+    }
+    return offset;
+  };
+
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  const rawRects: DOMRect[] = [];
+  let current = walker.nextNode();
+  while (current) {
+    if (current.textContent && current.textContent.length > 0) {
+      const range = document.createRange();
+      range.selectNodeContents(current);
+      const rects = range.getClientRects();
+      for (let i = 0; i < rects.length; i++) {
+        const r = rects[i];
+        if (r.height > 0 && r.width > 0) {
+          rawRects.push(r);
+        }
+      }
+    }
+    current = walker.nextNode();
+  }
+
+  if (rawRects.length === 0) return [];
+
+  // Sort top-to-bottom and merge rects that belong to the same visual line
+  rawRects.sort((a, b) => a.top - b.top || a.left - b.left);
+  const lines: VisualLine[] = [];
+
+  for (const r of rawRects) {
+    const prev = lines[lines.length - 1];
+    if (prev && Math.abs(r.top - prev.rawTop) < 4) {
+      prev.rawTop = Math.min(prev.rawTop, r.top);
+      prev.rawBottom = Math.max(prev.rawBottom, r.bottom);
+      const offset = spacerOffsetAbove(prev.rawTop);
+      prev.pureTop = prev.rawTop - elRect.top - offset;
+      prev.pureBottom = prev.rawBottom - elRect.top - offset;
+    } else {
+      const offset = spacerOffsetAbove(r.top);
+      lines.push({
+        rawTop: r.top,
+        rawBottom: r.bottom,
+        pureTop: r.top - elRect.top - offset,
+        pureBottom: r.bottom - elRect.top - offset,
+      });
+    }
+  }
+
+  return lines;
+}
+
+/**
+ * Computes pure outer height of a block by subtracting any existing virtual page-break
+ * spacer heights inside it (inline spacers, block spacers, or table-row spacers).
+ */
+function getPureBlockHeightPx(el: HTMLElement): {
+  outerHeight: number;
+  marginTop: number;
+  marginBottom: number;
+} {
+  const rect = el.getBoundingClientRect();
+  if (rect.height === 0) {
+    return { outerHeight: 0, marginTop: 0, marginBottom: 0 };
+  }
+
+  let spacersHeight = 0;
+  el.querySelectorAll<HTMLElement>(".page-break-widget").forEach((s) => {
+    spacersHeight += s.getBoundingClientRect().height;
+  });
+
+  let marginTop = 0;
+  let marginBottom = 0;
+  if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
+    const style = window.getComputedStyle(el);
+    marginTop = parseFloat(style.marginTop) || 0;
+    marginBottom = parseFloat(style.marginBottom) || 0;
+  }
+
+  const pureContentHeight = Math.max(0, rect.height - spacersHeight);
+  return {
+    outerHeight: pureContentHeight + marginTop + marginBottom,
+    marginTop,
+    marginBottom,
+  };
+}
+
+function getVerticalBoxInsetsPx(el: HTMLElement): {
+  top: number;
+  bottom: number;
+} {
+  if (typeof window === "undefined" || typeof window.getComputedStyle !== "function") {
+    return { top: 0, bottom: 0 };
+  }
+  const style = window.getComputedStyle(el);
+  const top =
+    (parseFloat(style.marginTop) || 0) +
+    (parseFloat(style.borderTopWidth) || 0) +
+    (parseFloat(style.paddingTop) || 0);
+  const bottom =
+    (parseFloat(style.paddingBottom) || 0) +
+    (parseFloat(style.borderBottomWidth) || 0) +
+    (parseFloat(style.marginBottom) || 0);
+  return { top, bottom };
 }
 
 export function createPaginationPlugin(
@@ -127,53 +263,321 @@ export function createPaginationPlugin(
             return;
           }
 
-          // Accumulate pure block heights (completely independent of spacer DOM offsets)
           const breaks: PageBreakEntry[] = [];
           let usedHeight = 0;
 
-          doc.forEach((childNode, offset) => {
-            const childPos = offset;
+          const getElementAtPos = (pos: number): HTMLElement | null => {
+            const domNode = view.nodeDOM(pos);
+            if (!domNode) return null;
+            return (
+              domNode instanceof HTMLElement ? domNode : (domNode as Node).parentElement
+            ) as HTMLElement | null;
+          };
 
+          const paginateTextBlock = (
+            node: Parameters<Parameters<typeof doc.forEach>[0]>[0],
+            nodePos: number,
+            el: HTMLElement
+          ) => {
+            const { outerHeight, marginTop, marginBottom } = getPureBlockHeightPx(el);
+            if (outerHeight === 0) return;
+
+            // Fast path: whole textblock fits on the current page
+            if (usedHeight + outerHeight <= printableHeight) {
+              usedHeight += outerHeight;
+              return;
+            }
+
+            // If the block itself fits cleanly on a single page, push the whole block
+            if (outerHeight <= printableHeight && nodePos > 0) {
+              const remainingInPage = Math.max(0, printableHeight - usedHeight);
+              breaks.push({
+                pos: nodePos,
+                spacerHeight: remainingInPage + crossPageJump,
+                isManual: false,
+                isInline: false,
+              });
+              usedHeight = outerHeight;
+              return;
+            }
+
+            // Line-level splitting inside a tall paragraph/heading using pure visual lines
+            const lines = measurePureVisualLines(el);
+            if (lines.length === 0) {
+              if (usedHeight > 0 && nodePos > 0) {
+                breaks.push({
+                  pos: nodePos,
+                  spacerHeight: Math.max(0, printableHeight - usedHeight) + crossPageJump,
+                  isManual: false,
+                  isInline: false,
+                });
+                usedHeight = outerHeight;
+              } else {
+                usedHeight += outerHeight;
+              }
+              return;
+            }
+
+            const elRect = el.getBoundingClientRect();
+            let pageStartLineBoxTop = 0;
+            let pageStartLineIdx = 0;
+            let lastSplitPos = nodePos;
+            let blockUsed = usedHeight + marginTop;
+
+            for (let i = 0; i < lines.length; i++) {
+              const line = lines[i];
+              const prevLine = i > 0 ? lines[i - 1] : null;
+              const nextLine = i + 1 < lines.length ? lines[i + 1] : null;
+              // Compute true CSS line-box bottom via midpoints between glyph boxes
+              // (range.getClientRects() returns glyph boxes, excluding half-leading).
+              const lineBoxBottom = nextLine
+                ? (line.pureBottom + nextLine.pureTop) / 2
+                : line.pureBottom +
+                  (prevLine ? Math.max(0, (line.pureTop - prevLine.pureBottom) / 2) : 0);
+              const bottomOnPage = blockUsed + (lineBoxBottom - pageStartLineBoxTop);
+
+              if (bottomOnPage > printableHeight) {
+                if (i === pageStartLineIdx && blockUsed > 0 && nodePos > 0) {
+                  // First line of this block doesn't fit on current page -> break before block
+                  breaks.push({
+                    pos: nodePos,
+                    spacerHeight: Math.max(0, printableHeight - usedHeight) + crossPageJump,
+                    isManual: false,
+                    isInline: false,
+                  });
+                  blockUsed = marginTop;
+                  usedHeight = 0;
+                  continue;
+                }
+
+                if (i > pageStartLineIdx && prevLine) {
+                  // CSS line-box boundary between prevLine and line lies at the midpoint
+                  // between prevLine's glyph bottom and line's glyph top.
+                  const lineBoundaryPureY = (prevLine.pureBottom + line.pureTop) / 2;
+                  const usedBeforeBreak = blockUsed + (lineBoundaryPureY - pageStartLineBoxTop);
+                  const splitResult = view.posAtCoords({
+                    left: elRect.left + 4,
+                    top: line.rawTop + 2,
+                  });
+
+                  if (
+                    splitResult &&
+                    splitResult.pos > lastSplitPos &&
+                    splitResult.pos < nodePos + node.nodeSize - 1
+                  ) {
+                    const remainingInPage = Math.max(0, printableHeight - usedBeforeBreak);
+                    breaks.push({
+                      pos: splitResult.pos,
+                      spacerHeight: Math.ceil(Math.max(0, remainingInPage + crossPageJump)),
+                      isManual: false,
+                      isInline: true,
+                    });
+                    lastSplitPos = splitResult.pos;
+                    pageStartLineBoxTop = lineBoundaryPureY;
+                    pageStartLineIdx = i;
+                    blockUsed = 0;
+                    usedHeight = 0;
+                  }
+                }
+              }
+            }
+
+            const lastLine = lines[lines.length - 1];
+            const lastHalfLeading =
+              lines.length > 1
+                ? Math.max(0, (lastLine.pureTop - lines[lines.length - 2].pureBottom) / 2)
+                : Math.max(0, lastLine.pureTop);
+            usedHeight =
+              blockUsed +
+              Math.max(0, lastLine.pureBottom + lastHalfLeading - pageStartLineBoxTop) +
+              marginBottom;
+          };
+
+          const paginateNode = (
+            node: Parameters<Parameters<typeof doc.forEach>[0]>[0],
+            nodePos: number
+          ) => {
             // Manual page break node forces a new page immediately
-            if (childNode.type.name === "pageBreak") {
-              if (childPos > 0) {
+            if (node.type.name === "pageBreak") {
+              if (nodePos > 0) {
                 const remainingInPage = Math.max(0, printableHeight - usedHeight);
                 breaks.push({
-                  pos: childPos,
+                  pos: nodePos,
                   spacerHeight: remainingInPage + crossPageJump,
                   isManual: true,
+                  isInline: false,
                 });
               }
               usedHeight = 0;
               return;
             }
 
-            const domNode = view.nodeDOM(childPos);
-            if (!domNode) return;
-            const el = (
-              domNode instanceof HTMLElement ? domNode : (domNode as Node).parentElement
-            ) as HTMLElement | null;
+            const el = getElementAtPos(nodePos);
             if (!el) return;
 
+            const typeName = node.type.name;
+
+            if (typeName === "paragraph" || typeName === "heading") {
+              paginateTextBlock(node, nodePos, el);
+              return;
+            }
+
+            // Tables: break before whole table if it fits on a single page;
+            // otherwise paginate row-by-row with transparent <tr class="page-break-row-spacer">.
+            if (typeName === "table") {
+              const { outerHeight: tableHeight, marginTop, marginBottom } = getPureBlockHeightPx(el);
+              if (tableHeight === 0) return;
+
+              if (usedHeight + tableHeight <= printableHeight) {
+                usedHeight += tableHeight;
+                return;
+              }
+
+              if (tableHeight <= printableHeight && usedHeight > 0 && nodePos > 0) {
+                breaks.push({
+                  pos: nodePos,
+                  spacerHeight: Math.max(0, printableHeight - usedHeight) + crossPageJump,
+                  isManual: false,
+                  isInline: false,
+                });
+                usedHeight = tableHeight;
+                return;
+              }
+
+              usedHeight += marginTop;
+              let rowIndex = 0;
+              node.forEach((rowNode, rowOffset) => {
+                const rowPos = nodePos + 1 + rowOffset;
+                const rowEl = getElementAtPos(rowPos);
+                const rowHeight = rowEl ? rowEl.getBoundingClientRect().height : 0;
+                if (rowHeight === 0) {
+                  rowIndex++;
+                  return;
+                }
+
+                if (usedHeight > 0 && usedHeight + rowHeight > printableHeight) {
+                  if (rowIndex === 0 && nodePos > 0) {
+                    breaks.push({
+                      pos: nodePos,
+                      spacerHeight: Math.max(0, printableHeight - usedHeight + marginTop) + crossPageJump,
+                      isManual: false,
+                      isInline: false,
+                    });
+                    usedHeight = marginTop + rowHeight;
+                  } else {
+                    breaks.push({
+                      pos: rowPos,
+                      spacerHeight: Math.ceil(Math.max(0, printableHeight - usedHeight) + crossPageJump),
+                      isManual: false,
+                      isInline: false,
+                      isTableRow: true,
+                    });
+                    usedHeight = rowHeight;
+                  }
+                } else {
+                  usedHeight += rowHeight;
+                }
+                rowIndex++;
+              });
+              usedHeight += marginBottom;
+              return;
+            }
+
+            // Lists (bulletList / orderedList): split at <li> boundaries and recurse into tall <li>s
+            if (typeName === "bulletList" || typeName === "orderedList") {
+              const { outerHeight: listHeight } = getPureBlockHeightPx(el);
+              if (listHeight === 0) return;
+
+              if (usedHeight + listHeight <= printableHeight) {
+                usedHeight += listHeight;
+                return;
+              }
+
+              const insets = getVerticalBoxInsetsPx(el);
+              usedHeight += insets.top;
+
+              node.forEach((liNode, liOffset) => {
+                const liPos = nodePos + 1 + liOffset;
+                const liEl = getElementAtPos(liPos);
+                if (!liEl) return;
+                const { outerHeight: liHeight } = getPureBlockHeightPx(liEl);
+                if (liHeight === 0) return;
+
+                if (usedHeight + liHeight <= printableHeight) {
+                  usedHeight += liHeight;
+                } else if (liHeight <= printableHeight && usedHeight > 0 && liPos > 0) {
+                  breaks.push({
+                    pos: liPos,
+                    spacerHeight: Math.max(0, printableHeight - usedHeight) + crossPageJump,
+                    isManual: false,
+                    isInline: false,
+                  });
+                  usedHeight = liHeight;
+                } else {
+                  const liInsets = getVerticalBoxInsetsPx(liEl);
+                  usedHeight += liInsets.top;
+                  liNode.forEach((innerNode, innerOffset) => {
+                    paginateNode(innerNode, liPos + 1 + innerOffset);
+                  });
+                  usedHeight += liInsets.bottom;
+                }
+              });
+
+              usedHeight += insets.bottom;
+              return;
+            }
+
+            // Blockquote: keep intact if it fits on one page; otherwise recurse into inner blocks
+            if (typeName === "blockquote") {
+              const { outerHeight: bqHeight } = getPureBlockHeightPx(el);
+              if (bqHeight === 0) return;
+
+              if (usedHeight + bqHeight <= printableHeight) {
+                usedHeight += bqHeight;
+                return;
+              }
+
+              if (bqHeight <= printableHeight && usedHeight > 0 && nodePos > 0) {
+                breaks.push({
+                  pos: nodePos,
+                  spacerHeight: Math.max(0, printableHeight - usedHeight) + crossPageJump,
+                  isManual: false,
+                  isInline: false,
+                });
+                usedHeight = bqHeight;
+                return;
+              }
+
+              const insets = getVerticalBoxInsetsPx(el);
+              usedHeight += insets.top;
+              node.forEach((innerNode, innerOffset) => {
+                paginateNode(innerNode, nodePos + 1 + innerOffset);
+              });
+              usedHeight += insets.bottom;
+              return;
+            }
+
+            // Other atomic blocks
             const blockHeight = getBlockOuterHeightPx(el);
             if (blockHeight === 0) return;
 
-            // Safe top-level block boundary break
-            if (usedHeight > 0 && usedHeight + blockHeight > printableHeight && childPos > 0) {
-              const remainingInPage = Math.max(0, printableHeight - usedHeight);
+            if (usedHeight > 0 && usedHeight + blockHeight > printableHeight && nodePos > 0) {
               breaks.push({
-                pos: childPos,
-                spacerHeight: remainingInPage + crossPageJump,
+                pos: nodePos,
+                spacerHeight: Math.max(0, printableHeight - usedHeight) + crossPageJump,
                 isManual: false,
+                isInline: false,
               });
               usedHeight = blockHeight;
             } else {
               usedHeight += blockHeight;
             }
+          };
+
+          doc.forEach((childNode, offset) => {
+            paginateNode(childNode, offset);
           });
 
-          // If the final page (or a single tall paragraph) exceeds printableHeight,
-          // ensure Layer 1 draws enough A4 sheets to cover all content cleanly.
           const extraPagesForTallBlock =
             usedHeight > printableHeight
               ? Math.ceil(usedHeight / printableHeight) - 1
@@ -182,7 +586,13 @@ export function createPaginationPlugin(
 
           const resolvedSetup = resolvePageSetup(docAttrs?.pageSetup);
           const signature = JSON.stringify({
-            breaks: breaks.map((b) => [b.pos, Math.round(b.spacerHeight), b.isManual ? 1 : 0]),
+            breaks: breaks.map((b) => [
+              b.pos,
+              Math.round(b.spacerHeight),
+              b.isManual ? 1 : 0,
+              b.isInline ? 1 : 0,
+              b.isTableRow ? 1 : 0,
+            ]),
             totalPages,
             setup: resolvedSetup,
           });
@@ -199,10 +609,13 @@ export function createPaginationPlugin(
             const pageNumber = index + 1;
             const spacer = Math.max(0, Math.round(brk.spacerHeight));
             const existingEl = dom.querySelector<HTMLElement>(
-              `.page-break-spacer-only[data-page-number="${pageNumber}"]`
+              `.page-break-widget[data-page-number="${pageNumber}"]`
             );
             if (existingEl) {
               existingEl.style.height = `${spacer}px`;
+              if (brk.isTableRow && existingEl.firstElementChild instanceof HTMLElement) {
+                existingEl.firstElementChild.style.height = `${spacer}px`;
+              }
             }
 
             return Decoration.widget(
@@ -211,11 +624,14 @@ export function createPaginationPlugin(
                 createPageBreakWidget({
                   pageNumber,
                   spacerHeight: spacer,
+                  isInline: brk.isInline,
+                  isTableRow: brk.isTableRow,
                 }),
               {
                 side: -1,
-                // Stable key WITHOUT spacerHeight so DOM node is never destroyed on typing
-                key: `page-break-${pageNumber}`,
+                key: `page-break-${pageNumber}-${
+                  brk.isTableRow ? "row" : brk.isInline ? "inline" : "block"
+                }`,
               }
             );
           });

@@ -917,7 +917,7 @@ function WorkspaceContent() {
 
       {/* Main Workspace Layout: Full-width EditorToolbar + 3 Columns (6:17:7) */}
       <div className="flex-1 flex flex-col overflow-hidden">
-        <div className="sticky top-0 z-20 w-full border-b border-gray-200 bg-white shadow-2xs shrink-0">
+        <div className="sticky top-0 z-20 w-full border-b border-gray-200 bg-white shadow-2xs shrink-0 no-print">
           <EditorToolbar
             editor={editorInstance}
             onInsertToc={handleInsertToc}
@@ -1058,7 +1058,7 @@ function WorkspaceContent() {
             />
 
             {/* Academic Workspace Status Bar */}
-            <div className="h-7 border-t border-gray-200 bg-gray-50/90 px-3 flex items-center justify-between text-[11px] text-gray-500 shrink-0 select-none">
+            <div className="h-7 border-t border-gray-200 bg-gray-50/90 px-3 flex items-center justify-between text-[11px] text-gray-500 shrink-0 select-none no-print">
               <div className="flex items-center gap-3">
                 <span>{wordCount.toLocaleString('vi-VN')} từ</span>
                 <span className="text-gray-300">•</span>

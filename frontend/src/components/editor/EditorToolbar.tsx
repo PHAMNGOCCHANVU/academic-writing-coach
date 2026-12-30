@@ -73,7 +73,10 @@ export function EditorToolbar({
 
   if (!editor) {
     return (
-      <div className="flex flex-nowrap items-center gap-1.5 border-b border-border bg-gray-50/50 px-3 py-2 overflow-x-auto">
+      <div
+        data-no-print="true"
+        className="tiptap-toolbar no-print flex flex-nowrap items-center gap-1.5 border-b border-border bg-gray-50/50 px-3 py-2 overflow-x-auto"
+      >
         <div className="h-7 w-24 animate-pulse rounded bg-gray-200 shrink-0" />
         <div className="h-7 w-16 animate-pulse rounded bg-gray-200 shrink-0" />
         <div className="h-7 w-7 animate-pulse rounded bg-gray-200 shrink-0" />
@@ -128,7 +131,10 @@ export function EditorToolbar({
   };
 
   return (
-    <div className="flex flex-nowrap items-center gap-1 border-b border-slate-200 bg-white px-3 py-1.5 text-xs select-none overflow-x-auto [&>*]:shrink-0">
+    <div
+      data-no-print="true"
+      className="tiptap-toolbar no-print flex flex-nowrap items-center gap-1 border-b border-slate-200 bg-white px-3 py-1.5 text-xs select-none overflow-x-auto [&>*]:shrink-0"
+    >
       {/* 1. Nhóm Font chữ học thuật */}
       <div className="flex items-center gap-1 mr-1">
         <select
