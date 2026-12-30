@@ -15,3 +15,8 @@ doc/
 _test_e2e.db
 .env.example
 .pytest_cache/
+plan/
+docs/
+CLAUDE.md
+.claude/
+CV/
