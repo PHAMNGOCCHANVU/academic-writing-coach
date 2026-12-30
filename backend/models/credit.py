@@ -1,55 +1,39 @@
+from sqlalchemy import Column, String, Integer, DateTime, ForeignKey, Enum, Index
+from sqlalchemy.sql import func
+from sqlalchemy.orm import relationship, synonym
+
+try:
+    from backend.database import Base
+except ImportError:
+    from database import Base
+
+import sys
 import uuid
-from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
-from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+if "backend.models.credit" in sys.modules and __name__ == "models.credit":
+    CreditTransaction = sys.modules["backend.models.credit"].CreditTransaction
+elif "models.credit" in sys.modules and __name__ == "backend.models.credit":
+    CreditTransaction = sys.modules["models.credit"].CreditTransaction
+else:
+    class CreditTransaction(Base):
+        __tablename__ = "credit_transactions"
+        # Composite index: credit history is always read as user + newest first.
+        __table_args__ = (
+            Index("ix_credit_transactions_user_id_created_at", "user_id", "created_at"),
+            {"extend_existing": True},
+        )
 
-from database import Base
+        id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
 
+        user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
+        type = Column(Enum("purchase", "usage", "bonus", name="credit_txn_type_enum"), nullable=False)
+        amount = Column(Integer, nullable=False)
+        balance_after = Column(Integer, nullable=False)
+        description = Column(String, nullable=True)
+        payment_ref = Column(String, nullable=True)
+        created_at = Column(DateTime(timezone=True), server_default=func.now())
 
-class CreditTransaction(Base):
-    __tablename__ = "credit_transactions"
+        transaction_type = synonym("type")
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        primary_key=True,
-        default=uuid.uuid4,
-    )
-
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("users.id"),
-        nullable=False,
-    )
-
-    amount: Mapped[int] = mapped_column(
-        Integer,
-        nullable=False,
-    )
-
-    balance_after: Mapped[int] = mapped_column(
-        Integer,
-        nullable=False,
-    )
-
-    transaction_type: Mapped[str] = mapped_column(
-        String,
-        nullable=False,
-    )
-
-    description: Mapped[str | None] = mapped_column(
-        Text,
-        nullable=True,
-    )
-
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        default=datetime.utcnow,
-        nullable=False,
-    )
-
-    user = relationship(
-        "User",
-        back_populates="credit_transactions",
-    )
+        user = relationship("User", back_populates="credit_transactions")
+

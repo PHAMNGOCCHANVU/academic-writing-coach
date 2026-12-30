@@ -11,3 +11,7 @@ out/
 .idea/ 
 .DS_Store 
 Thumbs.db 
+doc/
+_test_e2e.db
+.env.example
+.pytest_cache/
